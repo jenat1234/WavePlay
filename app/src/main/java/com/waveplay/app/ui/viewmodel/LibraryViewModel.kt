@@ -157,7 +157,9 @@ class LibraryViewModel(
         val trackMap = tracks.associateBy { it.id }
         val refsByPlaylist = refs.groupBy { it.playlistId }
         playlists.map { pl ->
-            val plTracks = refsByPlaylist[pl.playlistId].orEmpty().mapNotNull { trackMap[it.trackId] }
+            val plTracks = refsByPlaylist[pl.playlistId].orEmpty()
+                .sortedWith(compareBy({ it.sortOrder }, { it.addedAtMs }))
+                .mapNotNull { trackMap[it.trackId] }
             PlaylistWithTracks(playlist = pl, tracks = plTracks)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -225,9 +227,13 @@ class LibraryViewModel(
     fun addTracksToPlaylist(playlistId: Long, trackIds: List<Long>) {
         if (trackIds.isEmpty()) return
         viewModelScope.launch {
-            trackIds.forEach { trackId ->
-                repository.addTrackToPlaylist(playlistId, trackId)
-            }
+            repository.addTracksToPlaylist(playlistId, trackIds)
+        }
+    }
+
+    fun reorderPlaylistTracks(playlistId: Long, orderedTrackIds: List<Long>) {
+        viewModelScope.launch {
+            repository.reorderPlaylistTracks(playlistId, orderedTrackIds)
         }
     }
 

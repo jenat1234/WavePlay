@@ -159,7 +159,31 @@ class AudioRepository(
     }
 
     suspend fun addTrackToPlaylist(playlistId: Long, trackId: Long) {
-        dao.addTrackToPlaylist(PlaylistTrackCrossRef(playlistId = playlistId, trackId = trackId))
+        val nextOrder = dao.getMaxPlaylistSortOrder(playlistId) + 1
+        dao.addTrackToPlaylist(
+            PlaylistTrackCrossRef(
+                playlistId = playlistId,
+                trackId = trackId,
+                sortOrder = nextOrder
+            )
+        )
+    }
+
+    suspend fun addTracksToPlaylist(playlistId: Long, trackIds: List<Long>) {
+        var nextOrder = dao.getMaxPlaylistSortOrder(playlistId) + 1
+        trackIds.forEach { trackId ->
+            dao.addTrackToPlaylist(
+                PlaylistTrackCrossRef(
+                    playlistId = playlistId,
+                    trackId = trackId,
+                    sortOrder = nextOrder++
+                )
+            )
+        }
+    }
+
+    suspend fun reorderPlaylistTracks(playlistId: Long, orderedTrackIds: List<Long>) {
+        dao.reorderPlaylistTracks(playlistId, orderedTrackIds)
     }
 
     suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: Long) {

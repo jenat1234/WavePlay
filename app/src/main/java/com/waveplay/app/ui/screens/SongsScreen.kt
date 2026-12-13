@@ -14,19 +14,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +39,7 @@ import com.waveplay.app.R
 import com.waveplay.app.data.model.AudioTrack
 import com.waveplay.app.ui.components.TrackItemRow
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongsScreen(
     tracks: List<AudioTrack>,
@@ -97,43 +101,50 @@ fun SongsScreen(
             }
         }
 
-        if (isScanning) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        } else if (tracks.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(24.dp)
+        PullToRefreshBox(
+            isRefreshing = isScanning,
+            onRefresh = onRescan,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            if (tracks.isEmpty() && !isScanning) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = stringResource(R.string.no_audio_found),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Button(onClick = onRescan) {
-                        Text(stringResource(R.string.rescan_library))
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(24.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.no_audio_found),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(onClick = onRescan) {
+                            Text(stringResource(R.string.rescan_library))
+                        }
                     }
                 }
-            }
-        } else {
-            LazyColumn(
-                contentPadding = PaddingValues(bottom = 16.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                itemsIndexed(tracks, key = { _, item -> item.id }) { index, track ->
-                    TrackItemRow(
-                        track = track,
-                        isPlayingCurrent = track.id == currentTrackId,
-                        isFavorite = favoriteIds.contains(track.id),
-                        onClick = { onTrackClick(tracks, index) },
-                        onToggleFavorite = { onToggleFavorite(track.id) },
-                        onAddToPlaylist = { onAddToPlaylistClick(track) },
-                        onEditTrack = { onEditTrackClick(track) },
-                        onDeleteTrack = { onDeleteTrackClick(track) }
-                    )
+            } else {
+                LazyColumn(
+                    contentPadding = PaddingValues(bottom = 16.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    itemsIndexed(tracks, key = { _, item -> item.id }) { index, track ->
+                        TrackItemRow(
+                            track = track,
+                            isPlayingCurrent = track.id == currentTrackId,
+                            isFavorite = favoriteIds.contains(track.id),
+                            onClick = { onTrackClick(tracks, index) },
+                            onToggleFavorite = { onToggleFavorite(track.id) },
+                            onAddToPlaylist = { onAddToPlaylistClick(track) },
+                            onEditTrack = { onEditTrackClick(track) },
+                            onDeleteTrack = { onDeleteTrackClick(track) }
+                        )
+                    }
                 }
             }
         }

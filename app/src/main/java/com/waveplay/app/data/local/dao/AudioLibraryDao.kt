@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.waveplay.app.data.local.entity.FavoriteEntity
 import com.waveplay.app.data.local.entity.LyricsEntity
 import com.waveplay.app.data.local.entity.PlaylistEntity
@@ -39,10 +40,23 @@ interface AudioLibraryDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun addTrackToPlaylist(crossRef: PlaylistTrackCrossRef)
 
+    @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM playlist_tracks WHERE playlistId = :playlistId")
+    suspend fun getMaxPlaylistSortOrder(playlistId: Long): Int
+
+    @Query("UPDATE playlist_tracks SET sortOrder = :sortOrder WHERE playlistId = :playlistId AND trackId = :trackId")
+    suspend fun updatePlaylistTrackOrder(playlistId: Long, trackId: Long, sortOrder: Int)
+
+    @Transaction
+    suspend fun reorderPlaylistTracks(playlistId: Long, orderedTrackIds: List<Long>) {
+        orderedTrackIds.forEachIndexed { index, trackId ->
+            updatePlaylistTrackOrder(playlistId, trackId, index)
+        }
+    }
+
     @Query("DELETE FROM playlist_tracks WHERE playlistId = :playlistId AND trackId = :trackId")
     suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: Long)
 
-    @Query("SELECT * FROM playlist_tracks")
+    @Query("SELECT * FROM playlist_tracks ORDER BY playlistId ASC, sortOrder ASC, addedAtMs ASC")
     fun observeAllPlaylistTrackCrossRefs(): Flow<List<PlaylistTrackCrossRef>>
 
     @Query("SELECT * FROM recent_plays WHERE trackId = :trackId LIMIT 1")

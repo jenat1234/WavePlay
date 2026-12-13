@@ -437,6 +437,7 @@ fun WavePlayAppRoot(
                         onCreatePlaylist = { name -> libraryViewModel.createPlaylist(name) },
                         onDeletePlaylist = libraryViewModel::deletePlaylist,
                         onAddTracksToPlaylist = libraryViewModel::addTracksToPlaylist,
+                        onReorderPlaylistTracks = libraryViewModel::reorderPlaylistTracks,
                         onRemoveFromPlaylist = libraryViewModel::removeTrackFromPlaylist,
                         onEditTrackClick = { trackToEdit = it },
                         onDeleteTrackClick = { trackToDelete = it }

@@ -9,6 +9,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.waveplay.app.data.model.AudioTrack
+import com.waveplay.app.util.ArtworkBytesHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class PlayerUiState(
     val currentTrack: AudioTrack? = null,
@@ -35,6 +37,7 @@ class PlayerController(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var controller: MediaController? = null
     private var progressJob: Job? = null
+    private var artworkJob: Job? = null
     private var currentTrackMap: Map<Long, AudioTrack> = emptyMap()
 
     private val _uiState = MutableStateFlow(PlayerUiState())
@@ -61,7 +64,7 @@ class PlayerController(private val context: Context) {
     fun updateTrackCatalog(tracks: List<AudioTrack>) {
         currentTrackMap = tracks.associateBy { it.id }
         val activeId = controller?.currentMediaItem?.mediaId?.toLongOrNull()
-        if (activeId != null && _uiState.value.currentTrack == null) {
+        if (activeId != null) {
             _uiState.value = _uiState.value.copy(currentTrack = currentTrackMap[activeId])
         }
     }
@@ -76,31 +79,41 @@ class PlayerController(private val context: Context) {
             return
         }
 
-        val mediaItems = tracks.map { track ->
-            val metadata = MediaMetadata.Builder()
-                .setTitle(track.title)
-                .setArtist(track.artist)
-                .setAlbumTitle(track.album)
-                .setArtworkUri(track.albumArtUri)
-                .build()
+        artworkJob?.cancel()
+        artworkJob = scope.launch {
+            val activeTrack = tracks[safeIndex]
+            val activeArtBytes = withContext(Dispatchers.IO) {
+                ArtworkBytesHelper.loadNotificationArtworkBytes(context, activeTrack.contentUri)
+            }
 
-            MediaItem.Builder()
-                .setMediaId(track.id.toString())
-                .setUri(track.contentUri)
-                .setMediaMetadata(metadata)
-                .build()
+            val mediaItems = tracks.mapIndexed { idx, track ->
+                val metaBuilder = MediaMetadata.Builder()
+                    .setTitle(track.title)
+                    .setArtist(track.artist)
+                    .setAlbumTitle(track.album)
+
+                if (idx == safeIndex) {
+                    metaBuilder.setArtworkData(activeArtBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                }
+
+                MediaItem.Builder()
+                    .setMediaId(track.id.toString())
+                    .setUri(track.contentUri)
+                    .setMediaMetadata(metaBuilder.build())
+                    .build()
+            }
+
+            mc.setMediaItems(mediaItems, safeIndex, 0L)
+            mc.prepare()
+            mc.play()
+            _uiState.value = _uiState.value.copy(
+                queue = tracks,
+                currentTrack = activeTrack,
+                durationMs = activeTrack.durationMs,
+                currentPositionMs = 0L,
+                isPlaying = true
+            )
         }
-
-        mc.setMediaItems(mediaItems, safeIndex, 0L)
-        mc.prepare()
-        mc.play()
-        _uiState.value = _uiState.value.copy(
-            queue = tracks,
-            currentTrack = tracks[safeIndex],
-            durationMs = tracks[safeIndex].durationMs,
-            currentPositionMs = 0L,
-            isPlaying = true
-        )
     }
 
     fun togglePlayPause() {
@@ -173,6 +186,24 @@ class PlayerController(private val context: Context) {
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 syncFromController(mc)
+                if (mediaItem != null && mediaItem.mediaMetadata.artworkData == null) {
+                    val idx = mc.currentMediaItemIndex
+                    val uri = mediaItem.localConfiguration?.uri
+                    scope.launch {
+                        val bytes = withContext(Dispatchers.IO) {
+                            ArtworkBytesHelper.loadNotificationArtworkBytes(context, uri)
+                        }
+                        if (mc.currentMediaItemIndex == idx) {
+                            val updatedMeta = mediaItem.mediaMetadata.buildUpon()
+                                .setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                                .build()
+                            mc.replaceMediaItem(
+                                idx,
+                                mediaItem.buildUpon().setMediaMetadata(updatedMeta).build()
+                            )
+                        }
+                    }
+                }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -222,6 +253,7 @@ class PlayerController(private val context: Context) {
     }
 
     fun release() {
+        artworkJob?.cancel()
         progressJob?.cancel()
         progressJob = null
         controller?.release()

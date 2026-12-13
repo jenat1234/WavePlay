@@ -23,7 +23,7 @@ import com.waveplay.app.data.local.entity.TrackMetadataEntity
         LyricsEntity::class,
         TrackMetadataEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class WavePlayDatabase : RoomDatabase() {
@@ -55,6 +55,25 @@ abstract class WavePlayDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE playlist_tracks ADD COLUMN sortOrder INTEGER NOT NULL DEFAULT 0"
+                )
+                db.execSQL(
+                    """
+                    UPDATE playlist_tracks
+                    SET sortOrder = (
+                        SELECT COUNT(*) FROM playlist_tracks AS p2
+                        WHERE p2.playlistId = playlist_tracks.playlistId
+                          AND (p2.addedAtMs < playlist_tracks.addedAtMs
+                               OR (p2.addedAtMs = playlist_tracks.addedAtMs AND p2.trackId < playlist_tracks.trackId))
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): WavePlayDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -62,7 +81,7 @@ abstract class WavePlayDatabase : RoomDatabase() {
                     WavePlayDatabase::class.java,
                     "waveplay_db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }

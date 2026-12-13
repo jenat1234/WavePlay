@@ -88,7 +88,7 @@
     <string name="lang_english">English</string>
     <string name="lang_bangla">বাংলা (Bangla)</string>
     <string name="about_section">WavePlay সম্পর্কে</string>
-    <string name="app_version">ভার্সন ১.৪.০</string>
+    <string name="app_version">ভার্সন ১.৪.৩</string>
     <string name="about_desc">স্লিপ মোড, ফোল্ডার ও শিল্পী ব্রাউজার, স্মার্ট প্লেলিস্ট এবং ব্যাকগ্রাউন্ড কন্ট্রোলসহ বিজ্ঞাপনমুক্ত অফলাইন অডিও প্লেয়ার।</string>
     <string name="developed_by">ডেভেলপার: Md. Jenadin Jenat Alif</string>
     <string name="developer_bio">অ্যান্ড্রয়েডে ঝামেলামুক্ত ও স্মুথ অফলাইন মিউজিক শোনার জন্য তৈরি।</string>
@@ -120,4 +120,9 @@
     <string name="sort_longest_duration">সবচেয়ে বড় সময়</string>
     <string name="add_songs">গান যোগ করুন</string>
     <string name="add_selected_count">যোগ করুন (%1$d)</string>
+    <string name="reorder_songs">সিরিয়াল সাজান</string>
+    <string name="reorder_hint">উপরে-নিচে নিতে ড্র্যাগ করুন বা ↑ ↓ চাপুন</string>
+    <string name="done">সম্পন্ন</string>
+    <string name="move_up">উপরে নিন</string>
+    <string name="move_down">নিচে নিন</string>
 </resources>

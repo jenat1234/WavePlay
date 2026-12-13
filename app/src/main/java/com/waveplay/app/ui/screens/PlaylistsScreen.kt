@@ -3,6 +3,7 @@ package com.waveplay.app.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,13 +23,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,7 +47,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,11 +58,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.waveplay.app.R
 import com.waveplay.app.data.model.AudioTrack
 import com.waveplay.app.ui.components.AlbumArtImage
@@ -83,6 +96,7 @@ fun PlaylistsScreen(
     onCreatePlaylist: (String) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
     onAddTracksToPlaylist: (Long, List<Long>) -> Unit,
+    onReorderPlaylistTracks: (Long, List<Long>) -> Unit,
     onRemoveFromPlaylist: (Long, Long) -> Unit,
     onEditTrackClick: (AudioTrack) -> Unit,
     onDeleteTrackClick: (AudioTrack) -> Unit
@@ -91,12 +105,21 @@ fun PlaylistsScreen(
     var selectedPlaylistId by remember { mutableStateOf<Long?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var showAddSongsSheet by remember { mutableStateOf(false) }
+    var isReordering by remember { mutableStateOf(false) }
 
     val activePlaylist = playlists.firstOrNull { it.playlist.playlistId == selectedPlaylistId }
 
-    BackHandler(enabled = selectedSmart != null || activePlaylist != null) {
-        selectedSmart = null
-        selectedPlaylistId = null
+    LaunchedEffect(selectedPlaylistId) {
+        isReordering = false
+    }
+
+    BackHandler(enabled = isReordering || selectedSmart != null || activePlaylist != null) {
+        if (isReordering) {
+            isReordering = false
+        } else {
+            selectedSmart = null
+            selectedPlaylistId = null
+        }
     }
 
     if (showCreateDialog) {
@@ -251,8 +274,12 @@ fun PlaylistsScreen(
             ) {
                 IconButton(
                     onClick = {
-                        selectedSmart = null
-                        selectedPlaylistId = null
+                        if (isReordering) {
+                            isReordering = false
+                        } else {
+                            selectedSmart = null
+                            selectedPlaylistId = null
+                        }
                     }
                 ) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
@@ -265,13 +292,30 @@ fun PlaylistsScreen(
                     modifier = Modifier.weight(1f)
                 )
                 if (activePlaylist != null) {
-                    FilledTonalButton(
-                        onClick = { showAddSongsSheet = true },
-                        modifier = Modifier.padding(end = 6.dp)
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(R.string.add_songs))
+                    if (activePlaylist.tracks.size > 1) {
+                        IconButton(
+                            onClick = { isReordering = !isReordering }
+                        ) {
+                            Icon(
+                                imageVector = if (isReordering) Icons.Rounded.Check else Icons.Rounded.SwapVert,
+                                contentDescription = stringResource(R.string.reorder_songs),
+                                tint = if (isReordering) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                        }
+                    }
+                    if (!isReordering) {
+                        FilledTonalButton(
+                            onClick = { showAddSongsSheet = true },
+                            modifier = Modifier.padding(end = 6.dp)
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(stringResource(R.string.add_songs))
+                        }
                     }
                 }
             }
@@ -332,6 +376,15 @@ fun PlaylistsScreen(
                                 }
                             }
                         }
+                    } else if (isReordering) {
+                        ReorderablePlaylistTracksList(
+                            playlistId = activePlaylist.playlist.playlistId,
+                            tracks = activePlaylist.tracks,
+                            onReorderCommit = { orderedIds ->
+                                onReorderPlaylistTracks(activePlaylist.playlist.playlistId, orderedIds)
+                            },
+                            onDone = { isReordering = false }
+                        )
                     } else {
                         val removeLabel = stringResource(R.string.delete)
                         LazyColumn(
@@ -499,6 +552,187 @@ fun PlaylistsScreen(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReorderablePlaylistTracksList(
+    playlistId: Long,
+    tracks: List<AudioTrack>,
+    onReorderCommit: (List<Long>) -> Unit,
+    onDone: () -> Unit
+) {
+    val localTracks = remember(playlistId) { mutableStateListOf<AudioTrack>() }
+    LaunchedEffect(playlistId, tracks) {
+        val incomingIds = tracks.map { it.id }
+        val currentIds = localTracks.map { it.id }
+        if (incomingIds != currentIds) {
+            localTracks.clear()
+            localTracks.addAll(tracks)
+        }
+    }
+
+    var draggedTrackId by remember { mutableStateOf<Long?>(null) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    val rowHeightPx = with(LocalDensity.current) { 72.dp.toPx() }
+
+    fun moveItem(fromIndex: Int, toIndex: Int) {
+        if (fromIndex !in localTracks.indices || toIndex !in localTracks.indices || fromIndex == toIndex) return
+        val item = localTracks.removeAt(fromIndex)
+        localTracks.add(toIndex, item)
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 6.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.reorder_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                FilledTonalButton(onClick = onDone) {
+                    Text(stringResource(R.string.done))
+                }
+            }
+        }
+
+        LazyColumn(
+            contentPadding = PaddingValues(bottom = 24.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            itemsIndexed(localTracks, key = { _, t -> t.id }) { index, track ->
+                val isDragging = draggedTrackId == track.id
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .zIndex(if (isDragging) 1f else 0f)
+                        .graphicsLayer {
+                            translationY = if (isDragging) dragOffsetY else 0f
+                            scaleX = if (isDragging) 1.02f else 1f
+                            scaleY = if (isDragging) 1.02f else 1f
+                        }
+                        .background(
+                            if (isDragging) {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            } else {
+                                Color.Transparent
+                            }
+                        )
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DragHandle,
+                        contentDescription = stringResource(R.string.reorder_songs),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .padding(6.dp)
+                            .pointerInput(track.id) {
+                                detectVerticalDragGestures(
+                                    onDragStart = {
+                                        draggedTrackId = track.id
+                                        dragOffsetY = 0f
+                                    },
+                                    onDragEnd = {
+                                        draggedTrackId = null
+                                        dragOffsetY = 0f
+                                        onReorderCommit(localTracks.map { it.id })
+                                    },
+                                    onDragCancel = {
+                                        draggedTrackId = null
+                                        dragOffsetY = 0f
+                                        onReorderCommit(localTracks.map { it.id })
+                                    },
+                                    onVerticalDrag = { change, dragAmount ->
+                                        change.consume()
+                                        dragOffsetY += dragAmount
+                                        val currentIdx = localTracks.indexOfFirst { it.id == track.id }
+                                        if (currentIdx != -1) {
+                                            if (dragOffsetY > rowHeightPx * 0.65f && currentIdx < localTracks.lastIndex) {
+                                                moveItem(currentIdx, currentIdx + 1)
+                                                dragOffsetY -= rowHeightPx
+                                            } else if (dragOffsetY < -rowHeightPx * 0.65f && currentIdx > 0) {
+                                                moveItem(currentIdx, currentIdx - 1)
+                                                dragOffsetY += rowHeightPx
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                    )
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
+                    AlbumArtImage(
+                        trackId = track.id,
+                        albumArtUri = track.albumArtUri,
+                        contentUri = track.contentUri,
+                        modifier = Modifier.size(48.dp),
+                        cornerRadius = 10.dp,
+                        iconSize = 22.dp
+                    )
+
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = track.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = track.artist,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    IconButton(
+                        enabled = index > 0,
+                        onClick = {
+                            moveItem(index, index - 1)
+                            onReorderCommit(localTracks.map { it.id })
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ArrowUpward,
+                            contentDescription = stringResource(R.string.move_up)
+                        )
+                    }
+
+                    IconButton(
+                        enabled = index < localTracks.lastIndex,
+                        onClick = {
+                            moveItem(index, index + 1)
+                            onReorderCommit(localTracks.map { it.id })
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ArrowDownward,
+                            contentDescription = stringResource(R.string.move_down)
+                        )
                     }
                 }
             }

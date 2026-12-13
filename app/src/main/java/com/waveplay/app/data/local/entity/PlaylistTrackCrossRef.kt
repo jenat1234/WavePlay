@@ -20,5 +20,6 @@ import androidx.room.Index
 data class PlaylistTrackCrossRef(
     val playlistId: Long,
     val trackId: Long,
-    val addedAtMs: Long = System.currentTimeMillis()
+    val addedAtMs: Long = System.currentTimeMillis(),
+    val sortOrder: Int = 0
 )
