@@ -40,15 +40,18 @@ interface AudioLibraryDao {
     @Query("DELETE FROM playlist_tracks WHERE playlistId = :playlistId AND trackId = :trackId")
     suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: Long)
 
-    @Query("SELECT trackId FROM playlist_tracks WHERE playlistId = :playlistId ORDER BY addedAtMs ASC")
-    fun observePlaylistTrackIds(playlistId: Long): Flow<List<Long>>
-
     @Query("SELECT * FROM playlist_tracks")
     fun observeAllPlaylistTrackCrossRefs(): Flow<List<PlaylistTrackCrossRef>>
+
+    @Query("SELECT * FROM recent_plays WHERE trackId = :trackId LIMIT 1")
+    suspend fun getRecentPlay(trackId: Long): RecentPlayEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertRecentPlay(recent: RecentPlayEntity)
 
     @Query("SELECT trackId FROM recent_plays ORDER BY playedAtMs DESC LIMIT 40")
     fun observeRecentTrackIds(): Flow<List<Long>>
+
+    @Query("SELECT trackId FROM recent_plays ORDER BY playCount DESC, playedAtMs DESC LIMIT 40")
+    fun observeMostPlayedTrackIds(): Flow<List<Long>>
 }

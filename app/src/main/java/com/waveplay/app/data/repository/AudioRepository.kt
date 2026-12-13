@@ -30,6 +30,7 @@ class AudioRepository(
     val playlists: Flow<List<PlaylistEntity>> = dao.observePlaylists()
     val playlistCrossRefs: Flow<List<PlaylistTrackCrossRef>> = dao.observeAllPlaylistTrackCrossRefs()
     val recentTrackIds: Flow<List<Long>> = dao.observeRecentTrackIds()
+    val mostPlayedTrackIds: Flow<List<Long>> = dao.observeMostPlayedTrackIds()
 
     suspend fun scanDeviceAudio(): List<AudioTrack> = withContext(Dispatchers.IO) {
         val result = mutableListOf<AudioTrack>()
@@ -159,7 +160,15 @@ class AudioRepository(
 
     suspend fun recordRecentPlay(trackId: Long) {
         if (trackId > 0L) {
-            dao.upsertRecentPlay(RecentPlayEntity(trackId = trackId, playedAtMs = System.currentTimeMillis()))
+            val existing = dao.getRecentPlay(trackId)
+            val nextCount = (existing?.playCount ?: 0) + 1
+            dao.upsertRecentPlay(
+                RecentPlayEntity(
+                    trackId = trackId,
+                    playedAtMs = System.currentTimeMillis(),
+                    playCount = nextCount
+                )
+            )
         }
     }
 }

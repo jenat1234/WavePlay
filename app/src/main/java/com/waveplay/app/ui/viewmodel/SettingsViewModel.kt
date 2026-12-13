@@ -13,6 +13,7 @@ class SettingsViewModel(
 
     val themeMode: StateFlow<ThemeMode> = preferences.themeMode
     val languageTag: StateFlow<String> = preferences.languageTag
+    val playtimeSeconds: StateFlow<Long> = preferences.playtimeSeconds
 
     fun setThemeMode(mode: ThemeMode) {
         preferences.setThemeMode(mode)

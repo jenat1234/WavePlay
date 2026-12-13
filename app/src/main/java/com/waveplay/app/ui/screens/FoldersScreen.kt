@@ -18,13 +18,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +39,6 @@ import com.waveplay.app.data.model.AudioFolder
 import com.waveplay.app.data.model.AudioTrack
 import com.waveplay.app.ui.components.TrackItemRow
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FoldersScreen(
     folders: List<AudioFolder>,
@@ -55,27 +52,23 @@ fun FoldersScreen(
     val selectedFolder = folders.firstOrNull { it.path == selectedFolderPath }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
+        if (selectedFolder != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { selectedFolderPath = null }) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
+                }
                 Text(
-                    text = selectedFolder?.name ?: stringResource(R.string.nav_folders),
+                    text = selectedFolder.name,
+                    style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-            },
-            navigationIcon = {
-                if (selectedFolder != null) {
-                    IconButton(onClick = { selectedFolderPath = null }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = null
-                        )
-                    }
-                }
             }
-        )
-
-        if (selectedFolder != null) {
             LazyColumn(
                 contentPadding = PaddingValues(bottom = 16.dp),
                 modifier = Modifier.fillMaxSize()
@@ -100,18 +93,18 @@ fun FoldersScreen(
             }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(bottom = 16.dp),
+                contentPadding = PaddingValues(vertical = 6.dp, horizontal = 12.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(folders, key = { it.path }) { folder ->
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 5.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .padding(vertical = 4.dp)
+                            .clip(RoundedCornerShape(16.dp))
                             .clickable { selectedFolderPath = folder.path },
-                        tonalElevation = 2.dp,
-                        shape = RoundedCornerShape(14.dp)
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(16.dp)
                     ) {
                         Row(
                             modifier = Modifier
@@ -123,7 +116,7 @@ fun FoldersScreen(
                                 imageVector = Icons.Rounded.Folder,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(34.dp)
                             )
                             Spacer(modifier = Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {

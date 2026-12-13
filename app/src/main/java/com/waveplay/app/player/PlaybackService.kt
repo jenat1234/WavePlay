@@ -13,8 +13,11 @@ import com.waveplay.app.MainActivity
 import com.waveplay.app.WavePlayApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class PlaybackService : MediaSessionService() {
@@ -22,6 +25,7 @@ class PlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var playtimeJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -65,10 +69,10 @@ class PlaybackService : MediaSessionService() {
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) {
-                    val trackId = exoPlayer.currentMediaItem?.mediaId?.toLongOrNull() ?: return
-                    serviceScope.launch {
-                        app.repository.recordRecentPlay(trackId)
-                    }
+                    startPlaytimeTracker(app)
+                } else {
+                    playtimeJob?.cancel()
+                    playtimeJob = null
                 }
             }
         })
@@ -98,6 +102,16 @@ class PlaybackService : MediaSessionService() {
         player = exoPlayer
     }
 
+    private fun startPlaytimeTracker(app: WavePlayApplication) {
+        playtimeJob?.cancel()
+        playtimeJob = serviceScope.launch {
+            while (isActive) {
+                delay(5_000L)
+                app.preferences.addPlaytimeSeconds(5L)
+            }
+        }
+    }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
         return mediaSession
     }
@@ -110,6 +124,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        playtimeJob?.cancel()
         val app = application as WavePlayApplication
         app.sleepTimerManager.onFadeVolume = null
         app.sleepTimerManager.onSleepTriggered = null

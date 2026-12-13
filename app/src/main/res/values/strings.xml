@@ -6,6 +6,7 @@
     <string name="nav_songs">Songs</string>
     <string name="nav_folders">Folders</string>
     <string name="nav_playlists">Playlists</string>
+    <string name="nav_artists">Artists</string>
     <string name="nav_equalizer">Equalizer</string>
     <string name="nav_settings">Settings</string>
 
@@ -24,6 +25,7 @@
     <string name="create">Create</string>
     <string name="delete">Delete</string>
     <string name="close">Close</string>
+    <string name="tap_to_play">Tap a song to play</string>
 
     <!-- Permissions -->
     <string name="permission_audio_title">Allow Audio Access</string>
@@ -45,7 +47,8 @@
     <string name="add_to_playlist">Add to Playlist</string>
 
     <!-- Sleep Mode / Sleep Timer -->
-    <string name="sleep_timer">Sleep Timer</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_timer_off_short">Off</string>
     <string name="sleep_timer_active">Sleep in %1$s</string>
     <string name="sleep_end_of_track">End of current track</string>
     <string name="sleep_timer_off">Turn Off</string>
@@ -53,12 +56,13 @@
     <string name="sleep_fade_note">Audio fades out smoothly and pauses automatically when timer ends.</string>
 
     <!-- Playlists & Favorites -->
-    <string name="favorites_title">Favorites</string>
-    <string name="recently_played_title">Recently Played</string>
+    <string name="favorites_title">Liked songs</string>
+    <string name="recently_played_title">Recently played</string>
+    <string name="most_played_title">Most played</string>
     <string name="custom_playlists_title">Your Playlists</string>
-    <string name="new_playlist">New Playlist</string>
+    <string name="new_playlist">New playlist</string>
     <string name="playlist_name_hint">e.g. Late Night Chill, Study Focus</string>
-    <string name="no_playlists">No custom playlists yet. Create one to organize your tracks.</string>
+    <string name="no_playlists">No songs yet</string>
     <string name="added_to_playlist">Added to %1$s</string>
     <string name="removed_from_playlist">Removed from playlist</string>
 
@@ -72,17 +76,18 @@
 
     <!-- Settings & About -->
     <string name="settings_title">Settings</string>
-    <string name="appearance_section">Appearance</string>
+    <string name="playtime_label">Playtime</string>
+    <string name="appearance_section">Theme</string>
     <string name="theme_system">System Default</string>
     <string name="theme_light">Light Mode</string>
-    <string name="theme_dark">Dark Mode</string>
+    <string name="theme_dark">AMOLED Dark</string>
     <string name="language_section">Language</string>
     <string name="lang_system">System Default</string>
     <string name="lang_english">English</string>
     <string name="lang_bangla">বাংলা (Bangla)</string>
     <string name="about_section">About WavePlay</string>
-    <string name="app_version">Version 1.0.0</string>
-    <string name="about_desc">Offline high-quality Android audio player with Sleep Mode, Equalizer, Folder Browser, Playlists, and Background Media Controls.</string>
+    <string name="app_version">Version 1.1.0</string>
+    <string name="about_desc">Ad-free offline Android audio player with Sleep Mode, Equalizer, Folder &amp; Artist Browser, Smart Playlists, and Background Media Controls.</string>
     <string name="developed_by">Developed by Md. Jenadin Jenat Alif</string>
     <string name="developer_bio">Built for smooth, distraction-free offline music and audio playback on Android.</string>
     <string name="developer_facebook">Facebook Profile</string>

@@ -3,6 +3,7 @@ package com.waveplay.app.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.waveplay.app.data.local.entity.PlaylistEntity
+import com.waveplay.app.data.model.AudioArtist
 import com.waveplay.app.data.model.AudioFolder
 import com.waveplay.app.data.model.AudioTrack
 import com.waveplay.app.data.model.SortOption
@@ -70,6 +71,21 @@ class LibraryViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val artists: StateFlow<List<AudioArtist>> = repository.tracks
+        .combine(preferences.sortOption) { tracks, sort ->
+            tracks.groupBy { it.artist }
+                .map { (artistName, group) ->
+                    val sorted = sortTracks(group, sort)
+                    AudioArtist(
+                        name = artistName,
+                        trackCount = sorted.size,
+                        tracks = sorted
+                    )
+                }
+                .sortedBy { it.name.lowercase() }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val favoriteIds: StateFlow<Set<Long>> = repository.favoriteIds
         .combine(repository.tracks) { ids, _ -> ids.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
@@ -85,6 +101,14 @@ class LibraryViewModel(
     val recentTracks: StateFlow<List<AudioTrack>> = combine(
         repository.tracks,
         repository.recentTrackIds
+    ) { tracks, ids ->
+        val map = tracks.associateBy { it.id }
+        ids.mapNotNull { map[it] }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val mostPlayedTracks: StateFlow<List<AudioTrack>> = combine(
+        repository.tracks,
+        repository.mostPlayedTrackIds
     ) { tracks, ids ->
         val map = tracks.associateBy { it.id }
         ids.mapNotNull { map[it] }
@@ -154,7 +178,7 @@ class LibraryViewModel(
 
     fun removeTrackFromPlaylist(playlistId: Long, trackId: Long) {
         viewModelScope.launch {
-            repository.removeTrackFromPlaylist(playlistId, trackId)
+            repository.removeTrackFromPlaylist(playlistId = playlistId, trackId = trackId)
         }
     }
 

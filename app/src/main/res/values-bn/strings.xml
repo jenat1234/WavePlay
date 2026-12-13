@@ -6,6 +6,7 @@
     <string name="nav_songs">গানসমূহ</string>
     <string name="nav_folders">ফোল্ডার</string>
     <string name="nav_playlists">প্লেলিস্ট</string>
+    <string name="nav_artists">শিল্পী</string>
     <string name="nav_equalizer">ইকুয়ালাইজার</string>
     <string name="nav_settings">সেটিংস</string>
 
@@ -15,75 +16,79 @@
     <string name="sort_title">নাম</string>
     <string name="sort_artist">শিল্পী</string>
     <string name="sort_duration">সময়</string>
-    <string name="sort_recent">নতুন</string>
-    <string name="tracks_count">%1$dটি অডিও</string>
+    <string name="sort_recent">নতুন যুক্ত</string>
+    <string name="tracks_count">%1$dটি গান</string>
     <string name="unknown_artist">অজানা শিল্পী</string>
     <string name="unknown_album">অজানা অ্যালবাম</string>
-    <string name="save">সংরক্ষণ</string>
+    <string name="save">সেভ</string>
     <string name="cancel">বাতিল</string>
     <string name="create">তৈরি করুন</string>
     <string name="delete">মুছুন</string>
     <string name="close">বন্ধ করুন</string>
+    <string name="tap_to_play">চালানোর জন্য গান ট্যাপ করুন</string>
 
     <!-- Permissions -->
-    <string name="permission_audio_title">অডিও ফাইল পড়ার অনুমতি দিন</string>
-    <string name="permission_audio_desc">আপনার ফোনে থাকা MP3 ও অডিও ফাইল খুঁজে প্লে করার জন্য অনুমতি প্রয়োজন।</string>
+    <string name="permission_audio_title">অডিও অ্যাক্সেস দিন</string>
+    <string name="permission_audio_desc">আপনার ফোনে থাকা অডিও ফাইল খুঁজে চালাতে WavePlay-এর পারমিশন প্রয়োজন।</string>
     <string name="grant_permission">অনুমতি দিন</string>
-    <string name="no_audio_found">আপনার ফোনে কোনো অডিও ফাইল পাওয়া যায়নি।</string>
-    <string name="rescan_library">পুনরায় স্ক্যান</string>
+    <string name="no_audio_found">ফোনে কোনো অডিও ফাইল পাওয়া যায়নি।</string>
+    <string name="rescan_library">রিস্ক্যান</string>
 
     <!-- Player & Controls -->
     <string name="now_playing">এখন চলছে</string>
     <string name="play">চালান</string>
     <string name="pause">বিরতি</string>
-    <string name="next_track">পরবর্তী</string>
-    <string name="previous_track">পূর্ববর্তী</string>
+    <string name="next_track">পরের গান</string>
+    <string name="previous_track">আগের গান</string>
     <string name="shuffle">শাফল</string>
     <string name="repeat">রিপিট</string>
-    <string name="playback_speed">গতি</string>
+    <string name="playback_speed">স্পিড</string>
     <string name="favorite">পছন্দ</string>
-    <string name="add_to_playlist">প্লেলিস্টে যোগ</string>
+    <string name="add_to_playlist">প্লেলিস্টে যোগ করুন</string>
 
     <!-- Sleep Mode / Sleep Timer -->
     <string name="sleep_timer">স্লিপ টাইমার</string>
+    <string name="sleep_timer_off_short">বন্ধ</string>
     <string name="sleep_timer_active">বন্ধ হবে %1$s পর</string>
-    <string name="sleep_end_of_track">এই গান শেষে বন্ধ</string>
+    <string name="sleep_end_of_track">এই গান শেষে বন্ধ হবে</string>
     <string name="sleep_timer_off">বন্ধ করুন</string>
-    <string name="sleep_minutes">%1$d মি.</string>
-    <string name="sleep_fade_note">সময় শেষ হলে অডিও ধীরে ধীরে কমে অটোমেটিক বন্ধ হয়ে যাবে।</string>
+    <string name="sleep_minutes">%1$d মিনিট</string>
+    <string name="sleep_fade_note">সময় শেষ হলে সাউন্ড ধীরে ধীরে কমে স্বয়ংক্রিয়ভাবে অডিও বন্ধ হয়ে যাবে।</string>
 
     <!-- Playlists & Favorites -->
-    <string name="favorites_title">পছন্দের তালিকা</string>
+    <string name="favorites_title">পছন্দের গান</string>
     <string name="recently_played_title">সম্প্রতি শোনা</string>
+    <string name="most_played_title">সবচেয়ে বেশি শোনা</string>
     <string name="custom_playlists_title">আপনার প্লেলিস্ট</string>
     <string name="new_playlist">নতুন প্লেলিস্ট</string>
-    <string name="playlist_name_hint">যেমন: রাতের গান, পড়াশোনার মিউজিক</string>
-    <string name="no_playlists">এখনো কোনো প্লেলিস্ট নেই।</string>
-    <string name="added_to_playlist">%1$s-এ যোগ হয়েছে</string>
+    <string name="playlist_name_hint">যেমন: রাতের গান, পড়াশোনা</string>
+    <string name="no_playlists">এখনো কোনো গান নেই</string>
+    <string name="added_to_playlist">%1$s-এ যোগ করা হয়েছে</string>
     <string name="removed_from_playlist">প্লেলিস্ট থেকে সরানো হয়েছে</string>
 
     <!-- Equalizer -->
     <string name="equalizer_title">ইকুয়ালাইজার ও বেস</string>
     <string name="equalizer_enable">ইকুয়ালাইজার চালু করুন</string>
     <string name="equalizer_presets">প্রিসেট</string>
-    <string name="equalizer_bands">ফ্রিকোয়েন্সি ব্যান্ড</string>
+    <string name="equalizer_bands">ফ্রিকোয়েন্সি ব্যান্ড</string>
     <string name="bass_boost">বেস বুস্ট</string>
-    <string name="equalizer_unavailable">ইকুয়ালাইজার চালু করতে প্রথমে একটি অডিও প্লে করুন।</string>
+    <string name="equalizer_unavailable">ইকুয়ালাইজার ব্যবহার করতে প্রথমে একটি গান চালান।</string>
 
     <!-- Settings & About -->
     <string name="settings_title">সেটিংস</string>
-    <string name="appearance_section">থিম ও চেহারা</string>
-    <string name="theme_system">সিস্টেম ডিফল্ট</string>
+    <string name="playtime_label">মোট শোনা হয়েছে</string>
+    <string name="appearance_section">থিম</string>
+    <string name="theme_system">সিস্টেম অনুযায়ী</string>
     <string name="theme_light">লাইট মোড</string>
-    <string name="theme_dark">ডার্ক মোড</string>
+    <string name="theme_dark">AMOLED ডার্ক</string>
     <string name="language_section">ভাষা</string>
-    <string name="lang_system">সিস্টেম ডিফল্ট</string>
+    <string name="lang_system">সিস্টেম অনুযায়ী</string>
     <string name="lang_english">English</string>
     <string name="lang_bangla">বাংলা (Bangla)</string>
     <string name="about_section">WavePlay সম্পর্কে</string>
-    <string name="app_version">সংস্করণ ১.০.০</string>
-    <string name="about_desc">সম্পূর্ণ অফলাইন অডিও প্লেয়ার—স্লিপ মোড, ইকুয়ালাইজার, ফোল্ডার ব্রাউজার, প্লেলিস্ট ও ব্যাকগ্রাউন্ড কন্ট্রোলসহ।</string>
+    <string name="app_version">ভার্সন ১.১.০</string>
+    <string name="about_desc">স্লিপ মোড, ইকুয়ালাইজার, ফোল্ডার ও শিল্পী ব্রাউজার, স্মার্ট প্লেলিস্ট এবং ব্যাকগ্রাউন্ড কন্ট্রোলসহ বিজ্ঞাপনমুক্ত অফলাইন অডিও প্লেয়ার।</string>
     <string name="developed_by">ডেভেলপার: Md. Jenadin Jenat Alif</string>
-    <string name="developer_bio">অ্যান্ড্রয়েডে ঝামেলামুক্ত ও উচ্চমানের অফলাইন অডিও শোনার জন্য তৈরি।</string>
+    <string name="developer_bio">অ্যান্ড্রয়েডে ঝামেলামুক্ত ও স্মুথ অফলাইন মিউজিক শোনার জন্য তৈরি।</string>
     <string name="developer_facebook">Facebook প্রোফাইল</string>
 </resources>

@@ -25,6 +25,12 @@ data class AudioFolder(
     val tracks: List<AudioTrack>
 )
 
+data class AudioArtist(
+    val name: String,
+    val trackCount: Int,
+    val tracks: List<AudioTrack>
+)
+
 enum class SortOption {
     TITLE,
     ARTIST,

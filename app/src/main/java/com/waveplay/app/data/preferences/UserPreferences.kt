@@ -24,6 +24,9 @@ class UserPreferences(context: Context) {
     private val _sortOption = MutableStateFlow(loadSortOption())
     val sortOption: StateFlow<SortOption> = _sortOption.asStateFlow()
 
+    private val _playtimeSeconds = MutableStateFlow(prefs.getLong(KEY_PLAYTIME_SECONDS, 0L))
+    val playtimeSeconds: StateFlow<Long> = _playtimeSeconds.asStateFlow()
+
     fun setThemeMode(mode: ThemeMode) {
         prefs.edit().putString(KEY_THEME, mode.name).apply()
         _themeMode.value = mode
@@ -37,6 +40,13 @@ class UserPreferences(context: Context) {
     fun setSortOption(option: SortOption) {
         prefs.edit().putString(KEY_SORT, option.name).apply()
         _sortOption.value = option
+    }
+
+    fun addPlaytimeSeconds(deltaSec: Long) {
+        if (deltaSec <= 0L) return
+        val updated = _playtimeSeconds.value + deltaSec
+        prefs.edit().putLong(KEY_PLAYTIME_SECONDS, updated).apply()
+        _playtimeSeconds.value = updated
     }
 
     fun isEqualizerEnabled(): Boolean = prefs.getBoolean(KEY_EQ_ENABLED, false)
@@ -66,8 +76,8 @@ class UserPreferences(context: Context) {
     }
 
     private fun loadThemeMode(): ThemeMode {
-        val raw = prefs.getString(KEY_THEME, ThemeMode.SYSTEM.name) ?: ThemeMode.SYSTEM.name
-        return runCatching { ThemeMode.valueOf(raw) }.getOrDefault(ThemeMode.SYSTEM)
+        val raw = prefs.getString(KEY_THEME, ThemeMode.DARK.name) ?: ThemeMode.DARK.name
+        return runCatching { ThemeMode.valueOf(raw) }.getOrDefault(ThemeMode.DARK)
     }
 
     private fun loadSortOption(): SortOption {
@@ -79,6 +89,7 @@ class UserPreferences(context: Context) {
         private const val KEY_THEME = "theme_mode"
         private const val KEY_LANGUAGE = "language_tag"
         private const val KEY_SORT = "sort_option"
+        private const val KEY_PLAYTIME_SECONDS = "playtime_seconds"
         private const val KEY_EQ_ENABLED = "eq_enabled"
         private const val KEY_EQ_PRESET = "eq_preset"
         private const val KEY_EQ_BAND_PREFIX = "eq_band_"

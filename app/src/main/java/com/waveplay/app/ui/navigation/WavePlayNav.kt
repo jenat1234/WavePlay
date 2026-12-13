@@ -1,40 +1,58 @@
 package com.waveplay.app.ui.navigation
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
 import com.waveplay.app.R
 import com.waveplay.app.data.model.AudioTrack
+import com.waveplay.app.data.model.SortOption
 import com.waveplay.app.ui.components.AddToPlaylistDialog
 import com.waveplay.app.ui.components.MiniPlayerBar
 import com.waveplay.app.ui.components.SleepTimerSheet
+import com.waveplay.app.ui.screens.ArtistsScreen
 import com.waveplay.app.ui.screens.EqualizerScreen
 import com.waveplay.app.ui.screens.FoldersScreen
 import com.waveplay.app.ui.screens.NowPlayingScreen
@@ -45,16 +63,12 @@ import com.waveplay.app.ui.viewmodel.LibraryViewModel
 import com.waveplay.app.ui.viewmodel.PlayerViewModel
 import com.waveplay.app.ui.viewmodel.SettingsViewModel
 
-private sealed class WaveTab(
-    val route: String,
-    val labelRes: Int,
-    val icon: ImageVector
-) {
-    data object Songs : WaveTab("songs", R.string.nav_songs, Icons.Rounded.MusicNote)
-    data object Folders : WaveTab("folders", R.string.nav_folders, Icons.Rounded.Folder)
-    data object Playlists : WaveTab("playlists", R.string.nav_playlists, Icons.Rounded.PlaylistPlay)
-    data object Equalizer : WaveTab("equalizer", R.string.nav_equalizer, Icons.Rounded.GraphicEq)
-    data object Settings : WaveTab("settings", R.string.nav_settings, Icons.Rounded.Settings)
+private enum class WavePillTab(val labelRes: Int) {
+    SONGS(R.string.nav_songs),
+    PLAYLISTS(R.string.nav_playlists),
+    FOLDERS(R.string.nav_folders),
+    ARTISTS(R.string.nav_artists),
+    EQUALIZER(R.string.nav_equalizer)
 }
 
 @Composable
@@ -63,20 +77,21 @@ fun WavePlayAppRoot(
     playerViewModel: PlayerViewModel,
     settingsViewModel: SettingsViewModel
 ) {
-    val navController = rememberNavController()
-    val tabs = listOf(
-        WaveTab.Songs,
-        WaveTab.Folders,
-        WaveTab.Playlists,
-        WaveTab.Equalizer,
-        WaveTab.Settings
-    )
+    var activeTab by remember { mutableStateOf(WavePillTab.SONGS) }
+    var showSearchBar by remember { mutableStateOf(false) }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+    var showNowPlaying by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showSleepSheet by remember { mutableStateOf(false) }
+    var trackForPlaylist by remember { mutableStateOf<AudioTrack?>(null) }
 
     val allTracks by libraryViewModel.allTracks.collectAsStateWithLifecycle()
     val folders by libraryViewModel.folders.collectAsStateWithLifecycle()
+    val artists by libraryViewModel.artists.collectAsStateWithLifecycle()
     val favoriteIds by libraryViewModel.favoriteIds.collectAsStateWithLifecycle()
     val favoriteTracks by libraryViewModel.favoriteTracks.collectAsStateWithLifecycle()
     val recentTracks by libraryViewModel.recentTracks.collectAsStateWithLifecycle()
+    val mostPlayedTracks by libraryViewModel.mostPlayedTracks.collectAsStateWithLifecycle()
     val playlists by libraryViewModel.playlistsWithTracks.collectAsStateWithLifecycle()
     val searchQuery by libraryViewModel.searchQuery.collectAsStateWithLifecycle()
     val sortOption by libraryViewModel.sortOption.collectAsStateWithLifecycle()
@@ -88,10 +103,7 @@ fun WavePlayAppRoot(
 
     val themeMode by settingsViewModel.themeMode.collectAsStateWithLifecycle()
     val languageTag by settingsViewModel.languageTag.collectAsStateWithLifecycle()
-
-    var showNowPlaying by remember { mutableStateOf(false) }
-    var showSleepSheet by remember { mutableStateOf(false) }
-    var trackForPlaylist by remember { mutableStateOf<AudioTrack?>(null) }
+    val playtimeSeconds by settingsViewModel.playtimeSeconds.collectAsStateWithLifecycle()
 
     if (showSleepSheet) {
         SleepTimerSheet(
@@ -123,6 +135,7 @@ fun WavePlayAppRoot(
             sleepTimerState = sleepTimerState,
             isFavorite = currentId != null && favoriteIds.contains(currentId),
             onBack = { showNowPlaying = false },
+            onOpenEqualizer = { activeTab = WavePillTab.EQUALIZER },
             onTogglePlayPause = playerViewModel::togglePlayPause,
             onSeekTo = playerViewModel::seekTo,
             onSkipNext = playerViewModel::skipNext,
@@ -137,12 +150,167 @@ fun WavePlayAppRoot(
         return
     }
 
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry?.destination?.route
+    if (showSettings) {
+        SettingsScreen(
+            themeMode = themeMode,
+            languageTag = languageTag,
+            playtimeSeconds = playtimeSeconds,
+            sleepTimerState = sleepTimerState,
+            onBack = { showSettings = false },
+            onOpenSleepTimer = { showSleepSheet = true },
+            onThemeChange = settingsViewModel::setThemeMode,
+            onLanguageChange = settingsViewModel::setLanguage
+        )
+        return
+    }
 
     Scaffold(
+        topBar = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
+                    .statusBarsPadding()
+            ) {
+                // Header Bar (Lark-style logo + title + Search/Sort/Sleep/Settings)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.GraphicEq,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    IconButton(
+                        onClick = {
+                            activeTab = WavePillTab.SONGS
+                            showSearchBar = !showSearchBar
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = stringResource(R.string.search_hint)
+                        )
+                    }
+
+                    Box {
+                        IconButton(onClick = { sortMenuExpanded = true }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Sort,
+                                contentDescription = stringResource(R.string.sort_by)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = sortMenuExpanded,
+                            onDismissRequest = { sortMenuExpanded = false }
+                        ) {
+                            SortOption.entries.forEach { option ->
+                                val label = when (option) {
+                                    SortOption.TITLE -> stringResource(R.string.sort_title)
+                                    SortOption.ARTIST -> stringResource(R.string.sort_artist)
+                                    SortOption.DURATION -> stringResource(R.string.sort_duration)
+                                    SortOption.DATE_ADDED -> stringResource(R.string.sort_recent)
+                                }
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(if (option == sortOption) "✓ $label" else label)
+                                    },
+                                    onClick = {
+                                        sortMenuExpanded = false
+                                        libraryViewModel.setSortOption(option)
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    IconButton(onClick = { showSleepSheet = true }) {
+                        BadgedBox(
+                            badge = {
+                                if (sleepTimerState.isActive) {
+                                    Badge { Text("•") }
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Bedtime,
+                                contentDescription = stringResource(R.string.sleep_timer),
+                                tint = if (sleepTimerState.isActive) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                        }
+                    }
+
+                    IconButton(onClick = { showSettings = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = stringResource(R.string.nav_settings)
+                        )
+                    }
+                }
+
+                // Horizontal Scrollable Pill Tabs
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    WavePillTab.entries.forEach { tab ->
+                        val isSelected = activeTab == tab
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable { activeTab = tab }
+                        ) {
+                            Text(
+                                text = stringResource(tab.labelRes),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        },
         bottomBar = {
-            Column {
+            Box(modifier = Modifier.navigationBarsPadding()) {
                 MiniPlayerBar(
                     playerState = playerState,
                     sleepTimerState = sleepTimerState,
@@ -150,31 +318,6 @@ fun WavePlayAppRoot(
                     onTogglePlayPause = playerViewModel::togglePlayPause,
                     onSkipNext = playerViewModel::skipNext
                 )
-                NavigationBar {
-                    tabs.forEach { tab ->
-                        val label = stringResource(tab.labelRes)
-                        NavigationBarItem(
-                            selected = currentRoute == tab.route,
-                            onClick = {
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = { Icon(tab.icon, contentDescription = label) },
-                            label = {
-                                Text(
-                                    text = label,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        )
-                    }
-                }
             }
         }
     ) { innerPadding ->
@@ -183,80 +326,66 @@ fun WavePlayAppRoot(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            NavHost(
-                navController = navController,
-                startDestination = WaveTab.Songs.route
-            ) {
-                composable(WaveTab.Songs.route) {
-                    SongsScreen(
-                        tracks = allTracks,
-                        currentTrackId = playerState.currentTrack?.id,
-                        favoriteIds = favoriteIds,
-                        searchQuery = searchQuery,
-                        sortOption = sortOption,
-                        isScanning = isScanning,
-                        sleepTimerState = sleepTimerState,
-                        onSearchQueryChange = libraryViewModel::updateSearchQuery,
-                        onSortChange = libraryViewModel::setSortOption,
-                        onRescan = libraryViewModel::scanLibrary,
-                        onOpenSleepTimer = { showSleepSheet = true },
-                        onTrackClick = libraryViewModel::playFromList,
-                        onShufflePlay = { list ->
-                            if (list.isNotEmpty()) {
-                                val randomIndex = list.indices.random()
-                                libraryViewModel.playFromList(list, randomIndex)
-                            }
-                        },
-                        onToggleFavorite = libraryViewModel::toggleFavorite,
-                        onAddToPlaylistClick = { trackForPlaylist = it }
-                    )
-                }
+            when (activeTab) {
+                WavePillTab.SONGS -> SongsScreen(
+                    tracks = allTracks,
+                    currentTrackId = playerState.currentTrack?.id,
+                    favoriteIds = favoriteIds,
+                    searchQuery = searchQuery,
+                    showSearchBar = showSearchBar,
+                    isScanning = isScanning,
+                    onSearchQueryChange = libraryViewModel::updateSearchQuery,
+                    onRescan = libraryViewModel::scanLibrary,
+                    onTrackClick = libraryViewModel::playFromList,
+                    onShufflePlay = { list ->
+                        if (list.isNotEmpty()) {
+                            libraryViewModel.playFromList(list, list.indices.random())
+                        }
+                    },
+                    onToggleFavorite = libraryViewModel::toggleFavorite,
+                    onAddToPlaylistClick = { trackForPlaylist = it }
+                )
 
-                composable(WaveTab.Folders.route) {
-                    FoldersScreen(
-                        folders = folders,
-                        currentTrackId = playerState.currentTrack?.id,
-                        favoriteIds = favoriteIds,
-                        onTrackClick = libraryViewModel::playFromList,
-                        onToggleFavorite = libraryViewModel::toggleFavorite,
-                        onAddToPlaylistClick = { trackForPlaylist = it }
-                    )
-                }
+                WavePillTab.PLAYLISTS -> PlaylistsScreen(
+                    favoriteTracks = favoriteTracks,
+                    recentTracks = recentTracks,
+                    mostPlayedTracks = mostPlayedTracks,
+                    playlists = playlists,
+                    currentTrackId = playerState.currentTrack?.id,
+                    favoriteIds = favoriteIds,
+                    onTrackClick = libraryViewModel::playFromList,
+                    onToggleFavorite = libraryViewModel::toggleFavorite,
+                    onAddToPlaylistClick = { trackForPlaylist = it },
+                    onCreatePlaylist = { name -> libraryViewModel.createPlaylist(name) },
+                    onDeletePlaylist = libraryViewModel::deletePlaylist,
+                    onRemoveFromPlaylist = libraryViewModel::removeTrackFromPlaylist
+                )
 
-                composable(WaveTab.Playlists.route) {
-                    PlaylistsScreen(
-                        favoriteTracks = favoriteTracks,
-                        recentTracks = recentTracks,
-                        playlists = playlists,
-                        currentTrackId = playerState.currentTrack?.id,
-                        favoriteIds = favoriteIds,
-                        onTrackClick = libraryViewModel::playFromList,
-                        onToggleFavorite = libraryViewModel::toggleFavorite,
-                        onAddToPlaylistClick = { trackForPlaylist = it },
-                        onCreatePlaylist = { name -> libraryViewModel.createPlaylist(name) },
-                        onDeletePlaylist = libraryViewModel::deletePlaylist,
-                        onRemoveFromPlaylist = libraryViewModel::removeTrackFromPlaylist
-                    )
-                }
+                WavePillTab.FOLDERS -> FoldersScreen(
+                    folders = folders,
+                    currentTrackId = playerState.currentTrack?.id,
+                    favoriteIds = favoriteIds,
+                    onTrackClick = libraryViewModel::playFromList,
+                    onToggleFavorite = libraryViewModel::toggleFavorite,
+                    onAddToPlaylistClick = { trackForPlaylist = it }
+                )
 
-                composable(WaveTab.Equalizer.route) {
-                    EqualizerScreen(
-                        equalizerState = equalizerState,
-                        onToggleEnabled = playerViewModel::setEqualizerEnabled,
-                        onSelectPreset = playerViewModel::selectEqualizerPreset,
-                        onBandLevelChange = playerViewModel::setBandLevel,
-                        onBassBoostChange = playerViewModel::setBassBoost
-                    )
-                }
+                WavePillTab.ARTISTS -> ArtistsScreen(
+                    artists = artists,
+                    currentTrackId = playerState.currentTrack?.id,
+                    favoriteIds = favoriteIds,
+                    onTrackClick = libraryViewModel::playFromList,
+                    onToggleFavorite = libraryViewModel::toggleFavorite,
+                    onAddToPlaylistClick = { trackForPlaylist = it }
+                )
 
-                composable(WaveTab.Settings.route) {
-                    SettingsScreen(
-                        themeMode = themeMode,
-                        languageTag = languageTag,
-                        onThemeChange = settingsViewModel::setThemeMode,
-                        onLanguageChange = settingsViewModel::setLanguage
-                    )
-                }
+                WavePillTab.EQUALIZER -> EqualizerScreen(
+                    equalizerState = equalizerState,
+                    onToggleEnabled = playerViewModel::setEqualizerEnabled,
+                    onSelectPreset = playerViewModel::selectEqualizerPreset,
+                    onBandLevelChange = playerViewModel::setBandLevel,
+                    onBassBoostChange = playerViewModel::setBassBoost
+                )
             }
         }
     }
