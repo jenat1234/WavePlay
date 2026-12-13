@@ -54,6 +54,9 @@ interface AudioLibraryDao {
     @Query("SELECT trackId FROM recent_plays ORDER BY playedAtMs DESC LIMIT 40")
     fun observeRecentTrackIds(): Flow<List<Long>>
 
+    @Query("SELECT * FROM recent_plays")
+    fun observeAllRecentPlays(): Flow<List<RecentPlayEntity>>
+
     @Query("SELECT trackId FROM recent_plays ORDER BY playCount DESC, playedAtMs DESC LIMIT 40")
     fun observeMostPlayedTrackIds(): Flow<List<Long>>
 

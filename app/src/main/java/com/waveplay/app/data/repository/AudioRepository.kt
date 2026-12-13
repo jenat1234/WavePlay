@@ -36,6 +36,7 @@ class AudioRepository(
     val playlistCrossRefs: Flow<List<PlaylistTrackCrossRef>> = dao.observeAllPlaylistTrackCrossRefs()
     val recentTrackIds: Flow<List<Long>> = dao.observeRecentTrackIds()
     val mostPlayedTrackIds: Flow<List<Long>> = dao.observeMostPlayedTrackIds()
+    val playStats: Flow<List<RecentPlayEntity>> = dao.observeAllRecentPlays()
     val metadataOverrides: Flow<List<TrackMetadataEntity>> = dao.observeAllMetadata()
 
     suspend fun scanDeviceAudio(): List<AudioTrack> = withContext(Dispatchers.IO) {

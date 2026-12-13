@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,13 +33,14 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -82,6 +84,7 @@ private enum class WavePillTab(val labelRes: Int) {
     ARTISTS(R.string.nav_artists)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WavePlayAppRoot(
     libraryViewModel: LibraryViewModel,
@@ -91,7 +94,7 @@ fun WavePlayAppRoot(
     val context = LocalContext.current
     var activeTab by remember { mutableStateOf(WavePillTab.SONGS) }
     var showSearchBar by remember { mutableStateOf(false) }
-    var sortMenuExpanded by remember { mutableStateOf(false) }
+    var showSortSheet by remember { mutableStateOf(false) }
     var showNowPlaying by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showSleepSheet by remember { mutableStateOf(false) }
@@ -149,6 +152,66 @@ fun WavePlayAppRoot(
     val playAndRiseNowPlaying: (List<AudioTrack>, Int) -> Unit = { list, index ->
         libraryViewModel.playFromList(list, index)
         showNowPlaying = true
+    }
+
+    if (showSortSheet) {
+        ModalBottomSheet(onDismissRequest = { showSortSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp)
+                    .padding(bottom = 28.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.songs_sort_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+
+                val options = listOf(
+                    SortOption.DATE_ADDED to R.string.sort_newest,
+                    SortOption.MOST_PLAYED to R.string.sort_most_played,
+                    SortOption.TITLE to R.string.sort_a_to_z,
+                    SortOption.ARTIST to R.string.sort_artist,
+                    SortOption.DURATION to R.string.sort_longest_duration
+                )
+
+                options.forEach { (option, labelRes) ->
+                    val isSelected = sortOption == option
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                libraryViewModel.setSortOption(option)
+                                showSortSheet = false
+                            }
+                            .padding(vertical = 14.dp, horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        )
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Rounded.SwapVert,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (showSleepSheet) {
@@ -250,35 +313,11 @@ fun WavePlayAppRoot(
                             )
                         }
 
-                        Box {
-                            IconButton(onClick = { sortMenuExpanded = true }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Sort,
-                                    contentDescription = stringResource(R.string.sort_by)
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = sortMenuExpanded,
-                                onDismissRequest = { sortMenuExpanded = false }
-                            ) {
-                                SortOption.entries.forEach { option ->
-                                    val label = when (option) {
-                                        SortOption.TITLE -> stringResource(R.string.sort_title)
-                                        SortOption.ARTIST -> stringResource(R.string.sort_artist)
-                                        SortOption.DURATION -> stringResource(R.string.sort_duration)
-                                        SortOption.DATE_ADDED -> stringResource(R.string.sort_recent)
-                                    }
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(if (option == sortOption) "✓ $label" else label)
-                                        },
-                                        onClick = {
-                                            sortMenuExpanded = false
-                                            libraryViewModel.setSortOption(option)
-                                        }
-                                    )
-                                }
-                            }
+                        IconButton(onClick = { showSortSheet = true }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Sort,
+                                contentDescription = stringResource(R.string.sort_by)
+                            )
                         }
 
                         IconButton(onClick = { showSleepSheet = true }) {
@@ -385,6 +424,7 @@ fun WavePlayAppRoot(
                     )
 
                     WavePillTab.PLAYLISTS -> PlaylistsScreen(
+                        allTracks = allTracks,
                         favoriteTracks = favoriteTracks,
                         recentTracks = recentTracks,
                         mostPlayedTracks = mostPlayedTracks,
@@ -396,6 +436,7 @@ fun WavePlayAppRoot(
                         onAddToPlaylistClick = { trackForPlaylist = it },
                         onCreatePlaylist = { name -> libraryViewModel.createPlaylist(name) },
                         onDeletePlaylist = libraryViewModel::deletePlaylist,
+                        onAddTracksToPlaylist = libraryViewModel::addTracksToPlaylist,
                         onRemoveFromPlaylist = libraryViewModel::removeTrackFromPlaylist,
                         onEditTrackClick = { trackToEdit = it },
                         onDeleteTrackClick = { trackToDelete = it }

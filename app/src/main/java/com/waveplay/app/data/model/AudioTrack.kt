@@ -33,8 +33,9 @@ data class AudioArtist(
 )
 
 enum class SortOption {
+    DATE_ADDED,
+    MOST_PLAYED,
     TITLE,
     ARTIST,
-    DURATION,
-    DATE_ADDED
+    DURATION
 }

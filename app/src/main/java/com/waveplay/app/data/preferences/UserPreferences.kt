@@ -24,6 +24,9 @@ class UserPreferences(context: Context) {
     private val _sortOption = MutableStateFlow(loadSortOption())
     val sortOption: StateFlow<SortOption> = _sortOption.asStateFlow()
 
+    private val _sortAscending = MutableStateFlow(prefs.getBoolean(KEY_SORT_ASC, false))
+    val sortAscending: StateFlow<Boolean> = _sortAscending.asStateFlow()
+
     private val _playtimeSeconds = MutableStateFlow(prefs.getLong(KEY_PLAYTIME_SECONDS, 0L))
     val playtimeSeconds: StateFlow<Long> = _playtimeSeconds.asStateFlow()
 
@@ -38,8 +41,16 @@ class UserPreferences(context: Context) {
     }
 
     fun setSortOption(option: SortOption) {
-        prefs.edit().putString(KEY_SORT, option.name).apply()
-        _sortOption.value = option
+        if (_sortOption.value == option) {
+            val next = !_sortAscending.value
+            prefs.edit().putBoolean(KEY_SORT_ASC, next).apply()
+            _sortAscending.value = next
+        } else {
+            val defaultAsc = option == SortOption.TITLE || option == SortOption.ARTIST
+            prefs.edit().putString(KEY_SORT, option.name).putBoolean(KEY_SORT_ASC, defaultAsc).apply()
+            _sortOption.value = option
+            _sortAscending.value = defaultAsc
+        }
     }
 
     fun addPlaytimeSeconds(deltaSec: Long) {
@@ -89,6 +100,7 @@ class UserPreferences(context: Context) {
         private const val KEY_THEME = "theme_mode"
         private const val KEY_LANGUAGE = "language_tag"
         private const val KEY_SORT = "sort_option"
+        private const val KEY_SORT_ASC = "sort_ascending"
         private const val KEY_PLAYTIME_SECONDS = "playtime_seconds"
         private const val KEY_EQ_ENABLED = "eq_enabled"
         private const val KEY_EQ_PRESET = "eq_preset"

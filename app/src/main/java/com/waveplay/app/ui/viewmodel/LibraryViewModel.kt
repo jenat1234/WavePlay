@@ -36,6 +36,7 @@ class LibraryViewModel(
     val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
 
     val sortOption: StateFlow<SortOption> = preferences.sortOption
+    val sortAscending: StateFlow<Boolean> = preferences.sortAscending
 
     private val resolvedTracks: StateFlow<List<AudioTrack>> = combine(
         repository.tracks,
@@ -56,11 +57,20 @@ class LibraryViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val playCountMap: StateFlow<Map<Long, Int>> = combine(
+        repository.playStats,
+        resolvedTracks
+    ) { stats, _ ->
+        stats.associate { it.trackId to it.playCount }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     val allTracks: StateFlow<List<AudioTrack>> = combine(
         resolvedTracks,
         _searchQuery,
-        preferences.sortOption
-    ) { tracks, query, sort ->
+        preferences.sortOption,
+        preferences.sortAscending,
+        playCountMap
+    ) { tracks, query, sort, asc, counts ->
         val filtered = if (query.isBlank()) {
             tracks
         } else {
@@ -71,39 +81,45 @@ class LibraryViewModel(
                     it.album.lowercase().contains(q)
             }
         }
-        sortTracks(filtered, sort)
+        sortTracks(filtered, sort, asc, counts)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val folders: StateFlow<List<AudioFolder>> = resolvedTracks
-        .combine(preferences.sortOption) { tracks, sort ->
-            tracks.groupBy { it.folderPath }
-                .map { (path, group) ->
-                    val sorted = sortTracks(group, sort)
-                    AudioFolder(
-                        name = sorted.firstOrNull()?.folderName ?: "Audio",
-                        path = path,
-                        trackCount = sorted.size,
-                        tracks = sorted
-                    )
-                }
-                .sortedBy { it.name.lowercase() }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val folders: StateFlow<List<AudioFolder>> = combine(
+        resolvedTracks,
+        preferences.sortOption,
+        preferences.sortAscending,
+        playCountMap
+    ) { tracks, sort, asc, counts ->
+        tracks.groupBy { it.folderPath }
+            .map { (path, group) ->
+                val sorted = sortTracks(group, sort, asc, counts)
+                AudioFolder(
+                    name = sorted.firstOrNull()?.folderName ?: "Audio",
+                    path = path,
+                    trackCount = sorted.size,
+                    tracks = sorted
+                )
+            }
+            .sortedBy { it.name.lowercase() }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val artists: StateFlow<List<AudioArtist>> = resolvedTracks
-        .combine(preferences.sortOption) { tracks, sort ->
-            tracks.groupBy { it.artist }
-                .map { (artistName, group) ->
-                    val sorted = sortTracks(group, sort)
-                    AudioArtist(
-                        name = artistName,
-                        trackCount = sorted.size,
-                        tracks = sorted
-                    )
-                }
-                .sortedBy { it.name.lowercase() }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val artists: StateFlow<List<AudioArtist>> = combine(
+        resolvedTracks,
+        preferences.sortOption,
+        preferences.sortAscending,
+        playCountMap
+    ) { tracks, sort, asc, counts ->
+        tracks.groupBy { it.artist }
+            .map { (artistName, group) ->
+                val sorted = sortTracks(group, sort, asc, counts)
+                AudioArtist(
+                    name = artistName,
+                    trackCount = sorted.size,
+                    tracks = sorted
+                )
+            }
+            .sortedBy { it.name.lowercase() }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val favoriteIds: StateFlow<Set<Long>> = repository.favoriteIds
         .combine(resolvedTracks) { ids, _ -> ids.toSet() }
@@ -206,6 +222,15 @@ class LibraryViewModel(
         }
     }
 
+    fun addTracksToPlaylist(playlistId: Long, trackIds: List<Long>) {
+        if (trackIds.isEmpty()) return
+        viewModelScope.launch {
+            trackIds.forEach { trackId ->
+                repository.addTrackToPlaylist(playlistId, trackId)
+            }
+        }
+    }
+
     fun removeTrackFromPlaylist(playlistId: Long, trackId: Long) {
         viewModelScope.launch {
             repository.removeTrackFromPlaylist(playlistId = playlistId, trackId = trackId)
@@ -213,13 +238,20 @@ class LibraryViewModel(
     }
 
     companion object {
-        fun sortTracks(tracks: List<AudioTrack>, sort: SortOption): List<AudioTrack> {
-            return when (sort) {
+        fun sortTracks(
+            tracks: List<AudioTrack>,
+            sort: SortOption,
+            ascending: Boolean = true,
+            playCounts: Map<Long, Int> = emptyMap()
+        ): List<AudioTrack> {
+            val sorted = when (sort) {
                 SortOption.TITLE -> tracks.sortedBy { it.title.lowercase() }
                 SortOption.ARTIST -> tracks.sortedBy { it.artist.lowercase() }
-                SortOption.DURATION -> tracks.sortedByDescending { it.durationMs }
-                SortOption.DATE_ADDED -> tracks.sortedByDescending { it.dateAddedSec }
+                SortOption.DURATION -> tracks.sortedBy { it.durationMs }
+                SortOption.DATE_ADDED -> tracks.sortedBy { it.dateAddedSec }
+                SortOption.MOST_PLAYED -> tracks.sortedBy { playCounts[it.id] ?: 0 }
             }
+            return if (ascending) sorted else sorted.reversed()
         }
     }
 }
