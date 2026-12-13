@@ -1,5 +1,8 @@
 package com.waveplay.app.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,13 +16,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -28,16 +36,23 @@ import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,11 +60,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import com.waveplay.app.R
 import com.waveplay.app.player.PlayerUiState
@@ -59,13 +78,14 @@ import com.waveplay.app.ui.components.AlbumArtImage
 import com.waveplay.app.util.formatCountdownSeconds
 import com.waveplay.app.util.formatDurationMs
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NowPlayingScreen(
     playerState: PlayerUiState,
     sleepTimerState: SleepTimerState,
+    lyricsText: String?,
     isFavorite: Boolean,
     onBack: () -> Unit,
-    onOpenEqualizer: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onSeekTo: (Long) -> Unit,
     onSkipNext: () -> Unit,
@@ -75,16 +95,149 @@ fun NowPlayingScreen(
     onSpeedChange: (Float) -> Unit,
     onToggleFavorite: () -> Unit,
     onAddToPlaylist: () -> Unit,
-    onOpenSleepTimer: () -> Unit
+    onOpenSleepTimer: () -> Unit,
+    onSaveLyrics: (Long, String) -> Unit
 ) {
+    val context = LocalContext.current
     val track = playerState.currentTrack
     var dragPosition by remember { mutableStateOf<Float?>(null) }
     var extractedAccent by remember { mutableStateOf<Color?>(null) }
     var moreMenuExpanded by remember { mutableStateOf(false) }
     var speedMenuExpanded by remember { mutableStateOf(false) }
+    var showLyricsSheet by remember { mutableStateOf(false) }
+    var showEditLyricsDialog by remember { mutableStateOf(false) }
     val speeds = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
 
     val dynamicAccent = extractedAccent ?: MaterialTheme.colorScheme.primary
+
+    if (showEditLyricsDialog && track != null) {
+        var draftLyrics by remember(track.id, lyricsText) { mutableStateOf(lyricsText.orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { showEditLyricsDialog = false },
+            title = { Text(stringResource(R.string.edit_lyrics)) },
+            text = {
+                OutlinedTextField(
+                    value = draftLyrics,
+                    onValueChange = { draftLyrics = it },
+                    placeholder = { Text(stringResource(R.string.lyrics_hint)) },
+                    minLines = 6,
+                    maxLines = 12,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onSaveLyrics(track.id, draftLyrics)
+                        showEditLyricsDialog = false
+                    }
+                ) {
+                    Text(stringResource(R.string.save_lyrics))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditLyricsDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showLyricsSheet && track != null) {
+        ModalBottomSheet(onDismissRequest = { showLyricsSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.lyrics),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = track.title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    IconButton(onClick = { showEditLyricsDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = stringResource(R.string.edit_lyrics)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                if (lyricsText.isNullOrBlank()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = stringResource(R.string.no_lyrics_found),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(onClick = { showEditLyricsDialog = true }) {
+                                Text(stringResource(R.string.edit_lyrics))
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val query = Uri.encode("${track.title} ${track.artist} lyrics")
+                                    val intent = Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://www.google.com/search?q=$query")
+                                    )
+                                    runCatching { context.startActivity(intent) }
+                                }
+                            ) {
+                                Text(stringResource(R.string.search_lyrics_online))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.OpenInNew,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(340.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        Text(
+                            text = lyricsText,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontSize = 17.sp,
+                                lineHeight = 28.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        }
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -276,7 +429,7 @@ fun NowPlayingScreen(
                 }
             }
 
-            // Bottom Action Bar (Equalizer, Sleep Timer Pill, Shuffle/Repeat)
+            // Bottom Action Bar (Sleep Timer, Lyrics in Center, Shuffle/Repeat)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -284,32 +437,46 @@ fun NowPlayingScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(
-                    onClick = {
-                        onBack()
-                        onOpenEqualizer()
-                    }
-                ) {
+                IconButton(onClick = onOpenSleepTimer) {
                     Icon(
-                        imageVector = Icons.Rounded.GraphicEq,
-                        contentDescription = stringResource(R.string.nav_equalizer),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        imageVector = Icons.Rounded.Bedtime,
+                        contentDescription = stringResource(R.string.sleep_timer),
+                        tint = if (sleepTimerState.isActive) {
+                            dynamicAccent
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                     )
                 }
 
-                FilledTonalButton(onClick = onOpenSleepTimer) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { showLyricsSheet = true }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Icon(
-                        imageVector = Icons.Rounded.Bedtime,
+                        imageVector = Icons.Rounded.Lyrics,
                         contentDescription = null,
-                        tint = if (sleepTimerState.isActive) dynamicAccent else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    val sleepLabel = when (sleepTimerState.mode) {
-                        SleepTimerMode.OFF -> stringResource(R.string.sleep_timer)
-                        SleepTimerMode.END_OF_TRACK -> stringResource(R.string.sleep_end_of_track)
-                        SleepTimerMode.COUNTDOWN -> formatCountdownSeconds(sleepTimerState.remainingSeconds)
-                    }
-                    Text(sleepLabel)
+                    Text(
+                        text = if (sleepTimerState.isActive) {
+                            val label = if (sleepTimerState.mode == SleepTimerMode.END_OF_TRACK) {
+                                stringResource(R.string.sleep_end_of_track)
+                            } else {
+                                formatCountdownSeconds(sleepTimerState.remainingSeconds)
+                            }
+                            "${stringResource(R.string.lyrics)} • $label"
+                        } else {
+                            stringResource(R.string.lyrics)
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
                 Row {

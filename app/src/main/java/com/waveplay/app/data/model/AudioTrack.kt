@@ -12,6 +12,7 @@ data class AudioTrack(
     val albumArtUri: Uri?,
     val folderName: String,
     val folderPath: String,
+    val filePath: String = "",
     val dateAddedSec: Long,
     val sizeBytes: Long
 ) {

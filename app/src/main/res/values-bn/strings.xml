@@ -86,9 +86,16 @@
     <string name="lang_english">English</string>
     <string name="lang_bangla">বাংলা (Bangla)</string>
     <string name="about_section">WavePlay সম্পর্কে</string>
-    <string name="app_version">ভার্সন ১.১.০</string>
-    <string name="about_desc">স্লিপ মোড, ইকুয়ালাইজার, ফোল্ডার ও শিল্পী ব্রাউজার, স্মার্ট প্লেলিস্ট এবং ব্যাকগ্রাউন্ড কন্ট্রোলসহ বিজ্ঞাপনমুক্ত অফলাইন অডিও প্লেয়ার।</string>
+    <string name="app_version">ভার্সন ১.২.০</string>
+    <string name="about_desc">স্লিপ মোড, ফোল্ডার ও শিল্পী ব্রাউজার, স্মার্ট প্লেলিস্ট এবং ব্যাকগ্রাউন্ড কন্ট্রোলসহ বিজ্ঞাপনমুক্ত অফলাইন অডিও প্লেয়ার।</string>
     <string name="developed_by">ডেভেলপার: Md. Jenadin Jenat Alif</string>
     <string name="developer_bio">অ্যান্ড্রয়েডে ঝামেলামুক্ত ও স্মুথ অফলাইন মিউজিক শোনার জন্য তৈরি।</string>
     <string name="developer_facebook">Facebook প্রোফাইল</string>
+    <!-- Lyrics -->
+    <string name="lyrics">লিরিক্স</string>
+    <string name="no_lyrics_found">এই গানের কোনো লিরিক্স এখনো সেভ করা নেই।</string>
+    <string name="edit_lyrics">লিরিক্স যোগ / এডিট</string>
+    <string name="save_lyrics">সেভ করুন</string>
+    <string name="lyrics_hint">এখানে গানের লিরিক্স পেস্ট বা টাইপ করুন…</string>
+    <string name="search_lyrics_online">অনলাইনে খুঁজুন</string>
 </resources>

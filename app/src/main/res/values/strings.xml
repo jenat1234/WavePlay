@@ -86,9 +86,16 @@
     <string name="lang_english">English</string>
     <string name="lang_bangla">বাংলা (Bangla)</string>
     <string name="about_section">About WavePlay</string>
-    <string name="app_version">Version 1.1.0</string>
-    <string name="about_desc">Ad-free offline Android audio player with Sleep Mode, Equalizer, Folder &amp; Artist Browser, Smart Playlists, and Background Media Controls.</string>
+    <string name="app_version">Version 1.2.0</string>
+    <string name="about_desc">Ad-free offline Android audio player with Sleep Mode, Lyrics, Folder &amp; Artist Browser, Smart Playlists, and Background Media Controls.</string>
     <string name="developed_by">Developed by Md. Jenadin Jenat Alif</string>
     <string name="developer_bio">Built for smooth, distraction-free offline music and audio playback on Android.</string>
     <string name="developer_facebook">Facebook Profile</string>
+    <!-- Lyrics -->
+    <string name="lyrics">Lyrics</string>
+    <string name="no_lyrics_found">No lyrics saved for this song yet.</string>
+    <string name="edit_lyrics">Add / Edit Lyrics</string>
+    <string name="save_lyrics">Save Lyrics</string>
+    <string name="lyrics_hint">Paste or type song lyrics here…</string>
+    <string name="search_lyrics_online">Search Online</string>
 </resources>

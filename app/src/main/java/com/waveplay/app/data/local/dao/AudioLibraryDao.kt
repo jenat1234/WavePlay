@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.waveplay.app.data.local.entity.FavoriteEntity
+import com.waveplay.app.data.local.entity.LyricsEntity
 import com.waveplay.app.data.local.entity.PlaylistEntity
 import com.waveplay.app.data.local.entity.PlaylistTrackCrossRef
 import com.waveplay.app.data.local.entity.RecentPlayEntity
@@ -54,4 +55,10 @@ interface AudioLibraryDao {
 
     @Query("SELECT trackId FROM recent_plays ORDER BY playCount DESC, playedAtMs DESC LIMIT 40")
     fun observeMostPlayedTrackIds(): Flow<List<Long>>
+
+    @Query("SELECT lyricsText FROM lyrics WHERE trackId = :trackId LIMIT 1")
+    fun observeLyrics(trackId: Long): Flow<String?>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertLyrics(lyrics: LyricsEntity)
 }

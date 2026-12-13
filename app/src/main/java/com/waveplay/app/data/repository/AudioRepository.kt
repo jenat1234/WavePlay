@@ -7,6 +7,7 @@ import android.os.Build
 import android.provider.MediaStore
 import com.waveplay.app.data.local.dao.AudioLibraryDao
 import com.waveplay.app.data.local.entity.FavoriteEntity
+import com.waveplay.app.data.local.entity.LyricsEntity
 import com.waveplay.app.data.local.entity.PlaylistEntity
 import com.waveplay.app.data.local.entity.PlaylistTrackCrossRef
 import com.waveplay.app.data.local.entity.RecentPlayEntity
@@ -122,6 +123,7 @@ class AudioRepository(
                             albumArtUri = albumArtUri,
                             folderName = folderName,
                             folderPath = folderPath,
+                            filePath = dataPath,
                             dateAddedSec = dateAddedSec,
                             sizeBytes = sizeBytes
                         )
@@ -170,5 +172,39 @@ class AudioRepository(
                 )
             )
         }
+    }
+
+    fun observeSavedLyrics(trackId: Long): Flow<String?> = dao.observeLyrics(trackId)
+
+    suspend fun saveLyrics(trackId: Long, text: String) {
+        dao.upsertLyrics(LyricsEntity(trackId = trackId, lyricsText = text.trim()))
+    }
+
+    suspend fun findLocalLyricsFile(track: AudioTrack): String? = withContext(Dispatchers.IO) {
+        if (track.filePath.isBlank()) return@withContext null
+        val audioFile = File(track.filePath)
+        val parent = audioFile.parentFile ?: return@withContext null
+        val baseName = audioFile.nameWithoutExtension
+        val candidates = listOf(
+            File(parent, "$baseName.lrc"),
+            File(parent, "$baseName.txt")
+        )
+        for (file in candidates) {
+            if (file.exists() && file.canRead()) {
+                val raw = runCatching { file.readText() }.getOrNull()
+                if (!raw.isNullOrBlank()) {
+                    return@withContext cleanLrcTimestamps(raw)
+                }
+            }
+        }
+        null
+    }
+
+    private fun cleanLrcTimestamps(raw: String): String {
+        val lrcTagRegex = Regex("""\[(\d{1,2}:\d{2}(?:\.\d{1,3})?)]""")
+        return raw.lines()
+            .map { line -> line.replace(lrcTagRegex, "").trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("[ar:") && !it.startsWith("[ti:") && !it.startsWith("[al:") }
+            .joinToString("\n")
     }
 }

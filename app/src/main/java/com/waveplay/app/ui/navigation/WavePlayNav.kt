@@ -1,6 +1,9 @@
 package com.waveplay.app.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -54,7 +57,6 @@ import com.waveplay.app.ui.components.AddToPlaylistDialog
 import com.waveplay.app.ui.components.MiniPlayerBar
 import com.waveplay.app.ui.components.SleepTimerSheet
 import com.waveplay.app.ui.screens.ArtistsScreen
-import com.waveplay.app.ui.screens.EqualizerScreen
 import com.waveplay.app.ui.screens.FoldersScreen
 import com.waveplay.app.ui.screens.NowPlayingScreen
 import com.waveplay.app.ui.screens.PlaylistsScreen
@@ -68,8 +70,7 @@ private enum class WavePillTab(val labelRes: Int) {
     SONGS(R.string.nav_songs),
     PLAYLISTS(R.string.nav_playlists),
     FOLDERS(R.string.nav_folders),
-    ARTISTS(R.string.nav_artists),
-    EQUALIZER(R.string.nav_equalizer)
+    ARTISTS(R.string.nav_artists)
 }
 
 @Composable
@@ -100,11 +101,18 @@ fun WavePlayAppRoot(
 
     val playerState by playerViewModel.playerState.collectAsStateWithLifecycle()
     val sleepTimerState by playerViewModel.sleepTimerState.collectAsStateWithLifecycle()
-    val equalizerState by playerViewModel.equalizerState.collectAsStateWithLifecycle()
+    val currentLyrics by remember(playerState.currentTrack?.id) {
+        playerViewModel.observeLyricsForTrack(playerState.currentTrack)
+    }.collectAsStateWithLifecycle(initialValue = null)
 
     val themeMode by settingsViewModel.themeMode.collectAsStateWithLifecycle()
     val languageTag by settingsViewModel.languageTag.collectAsStateWithLifecycle()
     val playtimeSeconds by settingsViewModel.playtimeSeconds.collectAsStateWithLifecycle()
+
+    val playAndRiseNowPlaying: (List<AudioTrack>, Int) -> Unit = { list, index ->
+        libraryViewModel.playFromList(list, index)
+        showNowPlaying = true
+    }
 
     if (showSleepSheet) {
         SleepTimerSheet(
@@ -129,44 +137,6 @@ fun WavePlayAppRoot(
         )
     }
 
-    if (showNowPlaying && playerState.currentTrack != null) {
-        BackHandler { showNowPlaying = false }
-        val currentId = playerState.currentTrack?.id
-        NowPlayingScreen(
-            playerState = playerState,
-            sleepTimerState = sleepTimerState,
-            isFavorite = currentId != null && favoriteIds.contains(currentId),
-            onBack = { showNowPlaying = false },
-            onOpenEqualizer = { activeTab = WavePillTab.EQUALIZER },
-            onTogglePlayPause = playerViewModel::togglePlayPause,
-            onSeekTo = playerViewModel::seekTo,
-            onSkipNext = playerViewModel::skipNext,
-            onSkipPrevious = playerViewModel::skipPrevious,
-            onToggleShuffle = playerViewModel::toggleShuffle,
-            onCycleRepeat = playerViewModel::cycleRepeatMode,
-            onSpeedChange = playerViewModel::setPlaybackSpeed,
-            onToggleFavorite = { currentId?.let(playerViewModel::toggleFavorite) },
-            onAddToPlaylist = { playerState.currentTrack?.let { trackForPlaylist = it } },
-            onOpenSleepTimer = { showSleepSheet = true }
-        )
-        return
-    }
-
-    if (showSettings) {
-        BackHandler { showSettings = false }
-        SettingsScreen(
-            themeMode = themeMode,
-            languageTag = languageTag,
-            playtimeSeconds = playtimeSeconds,
-            sleepTimerState = sleepTimerState,
-            onBack = { showSettings = false },
-            onOpenSleepTimer = { showSleepSheet = true },
-            onThemeChange = settingsViewModel::setThemeMode,
-            onLanguageChange = settingsViewModel::setLanguage
-        )
-        return
-    }
-
     BackHandler(enabled = showSearchBar || activeTab != WavePillTab.SONGS) {
         if (showSearchBar) {
             showSearchBar = false
@@ -176,229 +146,266 @@ fun WavePlayAppRoot(
         }
     }
 
-    Scaffold(
-        topBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.background)
-                    .statusBarsPadding()
-            ) {
-                // Header Bar (Lark-style logo + title + Search/Sort/Sleep/Settings)
-                Row(
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .background(MaterialTheme.colorScheme.background)
+                        .statusBarsPadding()
                 ) {
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.GraphicEq,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    IconButton(
-                        onClick = {
-                            activeTab = WavePillTab.SONGS
-                            showSearchBar = !showSearchBar
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Search,
-                            contentDescription = stringResource(R.string.search_hint)
-                        )
-                    }
-
-                    Box {
-                        IconButton(onClick = { sortMenuExpanded = true }) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Icon(
-                                imageVector = Icons.Rounded.Sort,
-                                contentDescription = stringResource(R.string.sort_by)
+                                imageVector = Icons.Rounded.GraphicEq,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
-                        DropdownMenu(
-                            expanded = sortMenuExpanded,
-                            onDismissRequest = { sortMenuExpanded = false }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        IconButton(
+                            onClick = {
+                                activeTab = WavePillTab.SONGS
+                                showSearchBar = !showSearchBar
+                            }
                         ) {
-                            SortOption.entries.forEach { option ->
-                                val label = when (option) {
-                                    SortOption.TITLE -> stringResource(R.string.sort_title)
-                                    SortOption.ARTIST -> stringResource(R.string.sort_artist)
-                                    SortOption.DURATION -> stringResource(R.string.sort_duration)
-                                    SortOption.DATE_ADDED -> stringResource(R.string.sort_recent)
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = stringResource(R.string.search_hint)
+                            )
+                        }
+
+                        Box {
+                            IconButton(onClick = { sortMenuExpanded = true }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Sort,
+                                    contentDescription = stringResource(R.string.sort_by)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = sortMenuExpanded,
+                                onDismissRequest = { sortMenuExpanded = false }
+                            ) {
+                                SortOption.entries.forEach { option ->
+                                    val label = when (option) {
+                                        SortOption.TITLE -> stringResource(R.string.sort_title)
+                                        SortOption.ARTIST -> stringResource(R.string.sort_artist)
+                                        SortOption.DURATION -> stringResource(R.string.sort_duration)
+                                        SortOption.DATE_ADDED -> stringResource(R.string.sort_recent)
+                                    }
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(if (option == sortOption) "✓ $label" else label)
+                                        },
+                                        onClick = {
+                                            sortMenuExpanded = false
+                                            libraryViewModel.setSortOption(option)
+                                        }
+                                    )
                                 }
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(if (option == sortOption) "✓ $label" else label)
-                                    },
-                                    onClick = {
-                                        sortMenuExpanded = false
-                                        libraryViewModel.setSortOption(option)
+                            }
+                        }
+
+                        IconButton(onClick = { showSleepSheet = true }) {
+                            BadgedBox(
+                                badge = {
+                                    if (sleepTimerState.isActive) {
+                                        Badge { Text("•") }
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Bedtime,
+                                    contentDescription = stringResource(R.string.sleep_timer),
+                                    tint = if (sleepTimerState.isActive) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
                                     }
                                 )
                             }
                         }
+
+                        IconButton(onClick = { showSettings = true }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = stringResource(R.string.nav_settings)
+                            )
+                        }
                     }
 
-                    IconButton(onClick = { showSleepSheet = true }) {
-                        BadgedBox(
-                            badge = {
-                                if (sleepTimerState.isActive) {
-                                    Badge { Text("•") }
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Bedtime,
-                                contentDescription = stringResource(R.string.sleep_timer),
-                                tint = if (sleepTimerState.isActive) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        WavePillTab.entries.forEach { tab ->
+                            val isSelected = activeTab == tab
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (isSelected) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                }
-                            )
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                },
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable { activeTab = tab }
+                            ) {
+                                Text(
+                                    text = stringResource(tab.labelRes),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp)
+                                )
+                            }
                         }
-                    }
-
-                    IconButton(onClick = { showSettings = true }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Settings,
-                            contentDescription = stringResource(R.string.nav_settings)
-                        )
                     }
                 }
-
-                // Horizontal Scrollable Pill Tabs
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    WavePillTab.entries.forEach { tab ->
-                        val isSelected = activeTab == tab
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant
-                            },
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .clickable { activeTab = tab }
-                        ) {
-                            Text(
-                                text = stringResource(tab.labelRes),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp)
-                            )
-                        }
-                    }
+            },
+            bottomBar = {
+                Box(modifier = Modifier.navigationBarsPadding()) {
+                    MiniPlayerBar(
+                        playerState = playerState,
+                        sleepTimerState = sleepTimerState,
+                        onOpenNowPlaying = { showNowPlaying = true },
+                        onTogglePlayPause = playerViewModel::togglePlayPause,
+                        onSkipNext = playerViewModel::skipNext
+                    )
                 }
             }
-        },
-        bottomBar = {
-            Box(modifier = Modifier.navigationBarsPadding()) {
-                MiniPlayerBar(
-                    playerState = playerState,
-                    sleepTimerState = sleepTimerState,
-                    onOpenNowPlaying = { showNowPlaying = true },
-                    onTogglePlayPause = playerViewModel::togglePlayPause,
-                    onSkipNext = playerViewModel::skipNext
-                )
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                when (activeTab) {
+                    WavePillTab.SONGS -> SongsScreen(
+                        tracks = allTracks,
+                        currentTrackId = playerState.currentTrack?.id,
+                        favoriteIds = favoriteIds,
+                        searchQuery = searchQuery,
+                        showSearchBar = showSearchBar,
+                        isScanning = isScanning,
+                        onSearchQueryChange = libraryViewModel::updateSearchQuery,
+                        onRescan = libraryViewModel::scanLibrary,
+                        onTrackClick = playAndRiseNowPlaying,
+                        onShufflePlay = { list ->
+                            if (list.isNotEmpty()) {
+                                playAndRiseNowPlaying(list, list.indices.random())
+                            }
+                        },
+                        onToggleFavorite = libraryViewModel::toggleFavorite,
+                        onAddToPlaylistClick = { trackForPlaylist = it }
+                    )
+
+                    WavePillTab.PLAYLISTS -> PlaylistsScreen(
+                        favoriteTracks = favoriteTracks,
+                        recentTracks = recentTracks,
+                        mostPlayedTracks = mostPlayedTracks,
+                        playlists = playlists,
+                        currentTrackId = playerState.currentTrack?.id,
+                        favoriteIds = favoriteIds,
+                        onTrackClick = playAndRiseNowPlaying,
+                        onToggleFavorite = libraryViewModel::toggleFavorite,
+                        onAddToPlaylistClick = { trackForPlaylist = it },
+                        onCreatePlaylist = { name -> libraryViewModel.createPlaylist(name) },
+                        onDeletePlaylist = libraryViewModel::deletePlaylist,
+                        onRemoveFromPlaylist = libraryViewModel::removeTrackFromPlaylist
+                    )
+
+                    WavePillTab.FOLDERS -> FoldersScreen(
+                        folders = folders,
+                        currentTrackId = playerState.currentTrack?.id,
+                        favoriteIds = favoriteIds,
+                        onTrackClick = playAndRiseNowPlaying,
+                        onToggleFavorite = libraryViewModel::toggleFavorite,
+                        onAddToPlaylistClick = { trackForPlaylist = it }
+                    )
+
+                    WavePillTab.ARTISTS -> ArtistsScreen(
+                        artists = artists,
+                        currentTrackId = playerState.currentTrack?.id,
+                        favoriteIds = favoriteIds,
+                        onTrackClick = playAndRiseNowPlaying,
+                        onToggleFavorite = libraryViewModel::toggleFavorite,
+                        onAddToPlaylistClick = { trackForPlaylist = it }
+                    )
+                }
             }
         }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+
+        AnimatedVisibility(
+            visible = showSettings,
+            enter = slideInVertically(initialOffsetY = { it }),
+            exit = slideOutVertically(targetOffsetY = { it })
         ) {
-            when (activeTab) {
-                WavePillTab.SONGS -> SongsScreen(
-                    tracks = allTracks,
-                    currentTrackId = playerState.currentTrack?.id,
-                    favoriteIds = favoriteIds,
-                    searchQuery = searchQuery,
-                    showSearchBar = showSearchBar,
-                    isScanning = isScanning,
-                    onSearchQueryChange = libraryViewModel::updateSearchQuery,
-                    onRescan = libraryViewModel::scanLibrary,
-                    onTrackClick = libraryViewModel::playFromList,
-                    onShufflePlay = { list ->
-                        if (list.isNotEmpty()) {
-                            libraryViewModel.playFromList(list, list.indices.random())
-                        }
-                    },
-                    onToggleFavorite = libraryViewModel::toggleFavorite,
-                    onAddToPlaylistClick = { trackForPlaylist = it }
-                )
+            BackHandler { showSettings = false }
+            SettingsScreen(
+                themeMode = themeMode,
+                languageTag = languageTag,
+                playtimeSeconds = playtimeSeconds,
+                sleepTimerState = sleepTimerState,
+                onBack = { showSettings = false },
+                onOpenSleepTimer = { showSleepSheet = true },
+                onThemeChange = settingsViewModel::setThemeMode,
+                onLanguageChange = settingsViewModel::setLanguage
+            )
+        }
 
-                WavePillTab.PLAYLISTS -> PlaylistsScreen(
-                    favoriteTracks = favoriteTracks,
-                    recentTracks = recentTracks,
-                    mostPlayedTracks = mostPlayedTracks,
-                    playlists = playlists,
-                    currentTrackId = playerState.currentTrack?.id,
-                    favoriteIds = favoriteIds,
-                    onTrackClick = libraryViewModel::playFromList,
-                    onToggleFavorite = libraryViewModel::toggleFavorite,
-                    onAddToPlaylistClick = { trackForPlaylist = it },
-                    onCreatePlaylist = { name -> libraryViewModel.createPlaylist(name) },
-                    onDeletePlaylist = libraryViewModel::deletePlaylist,
-                    onRemoveFromPlaylist = libraryViewModel::removeTrackFromPlaylist
-                )
-
-                WavePillTab.FOLDERS -> FoldersScreen(
-                    folders = folders,
-                    currentTrackId = playerState.currentTrack?.id,
-                    favoriteIds = favoriteIds,
-                    onTrackClick = libraryViewModel::playFromList,
-                    onToggleFavorite = libraryViewModel::toggleFavorite,
-                    onAddToPlaylistClick = { trackForPlaylist = it }
-                )
-
-                WavePillTab.ARTISTS -> ArtistsScreen(
-                    artists = artists,
-                    currentTrackId = playerState.currentTrack?.id,
-                    favoriteIds = favoriteIds,
-                    onTrackClick = libraryViewModel::playFromList,
-                    onToggleFavorite = libraryViewModel::toggleFavorite,
-                    onAddToPlaylistClick = { trackForPlaylist = it }
-                )
-
-                WavePillTab.EQUALIZER -> EqualizerScreen(
-                    equalizerState = equalizerState,
-                    onToggleEnabled = playerViewModel::setEqualizerEnabled,
-                    onSelectPreset = playerViewModel::selectEqualizerPreset,
-                    onBandLevelChange = playerViewModel::setBandLevel,
-                    onBassBoostChange = playerViewModel::setBassBoost
-                )
-            }
+        AnimatedVisibility(
+            visible = showNowPlaying && playerState.currentTrack != null,
+            enter = slideInVertically(initialOffsetY = { it }),
+            exit = slideOutVertically(targetOffsetY = { it })
+        ) {
+            BackHandler { showNowPlaying = false }
+            val currentId = playerState.currentTrack?.id
+            NowPlayingScreen(
+                playerState = playerState,
+                sleepTimerState = sleepTimerState,
+                lyricsText = currentLyrics,
+                isFavorite = currentId != null && favoriteIds.contains(currentId),
+                onBack = { showNowPlaying = false },
+                onTogglePlayPause = playerViewModel::togglePlayPause,
+                onSeekTo = playerViewModel::seekTo,
+                onSkipNext = playerViewModel::skipNext,
+                onSkipPrevious = playerViewModel::skipPrevious,
+                onToggleShuffle = playerViewModel::toggleShuffle,
+                onCycleRepeat = playerViewModel::cycleRepeatMode,
+                onSpeedChange = playerViewModel::setPlaybackSpeed,
+                onToggleFavorite = { currentId?.let(playerViewModel::toggleFavorite) },
+                onAddToPlaylist = { playerState.currentTrack?.let { trackForPlaylist = it } },
+                onOpenSleepTimer = { showSleepSheet = true },
+                onSaveLyrics = playerViewModel::saveLyrics
+            )
         }
     }
 }

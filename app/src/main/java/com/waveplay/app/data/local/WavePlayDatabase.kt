@@ -8,6 +8,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.waveplay.app.data.local.dao.AudioLibraryDao
 import com.waveplay.app.data.local.entity.FavoriteEntity
+import com.waveplay.app.data.local.entity.LyricsEntity
 import com.waveplay.app.data.local.entity.PlaylistEntity
 import com.waveplay.app.data.local.entity.PlaylistTrackCrossRef
 import com.waveplay.app.data.local.entity.RecentPlayEntity
@@ -17,9 +18,10 @@ import com.waveplay.app.data.local.entity.RecentPlayEntity
         FavoriteEntity::class,
         PlaylistEntity::class,
         PlaylistTrackCrossRef::class,
-        RecentPlayEntity::class
+        RecentPlayEntity::class,
+        LyricsEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class WavePlayDatabase : RoomDatabase() {
@@ -35,6 +37,14 @@ abstract class WavePlayDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `lyrics` (`trackId` INTEGER NOT NULL, `lyricsText` TEXT NOT NULL, `updatedAtMs` INTEGER NOT NULL, PRIMARY KEY(`trackId`))"
+                )
+            }
+        }
+
         fun getInstance(context: Context): WavePlayDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -42,7 +52,7 @@ abstract class WavePlayDatabase : RoomDatabase() {
                     WavePlayDatabase::class.java,
                     "waveplay_db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

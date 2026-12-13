@@ -13,9 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -51,6 +51,14 @@ private object ArtworkCache {
     }
 }
 
+private val WavePlayFallbackBrush = Brush.linearGradient(
+    colors = listOf(
+        Color(0xFF2196F3),
+        Color(0xFF1565C0),
+        Color(0xFF0D1B2A)
+    )
+)
+
 @Composable
 fun AlbumArtImage(
     trackId: Long,
@@ -72,7 +80,7 @@ fun AlbumArtImage(
             return@LaunchedEffect
         }
         onAccentExtracted?.invoke(null)
-        val loaded = loadArtwork(context, trackId, albumArtUri, contentUri)
+        val loaded = loadArtwork(context, trackId, contentUri)
         artwork = loaded
         onAccentExtracted?.invoke(loaded?.accentColor)
     }
@@ -80,7 +88,7 @@ fun AlbumArtImage(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(cornerRadius))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(WavePlayFallbackBrush),
         contentAlignment = Alignment.Center
     ) {
         val art = artwork
@@ -93,9 +101,9 @@ fun AlbumArtImage(
             )
         } else {
             Icon(
-                imageVector = Icons.Rounded.MusicNote,
+                imageVector = Icons.Rounded.GraphicEq,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = Color.White.copy(alpha = 0.92f),
                 modifier = Modifier.size(iconSize)
             )
         }
@@ -105,17 +113,13 @@ fun AlbumArtImage(
 private suspend fun loadArtwork(
     context: Context,
     trackId: Long,
-    albumArtUri: Uri?,
     contentUri: Uri?
 ): CachedArtwork? = withContext(Dispatchers.IO) {
     if (trackId <= 0L) return@withContext null
 
-    // Always prefer the track's own embedded cover art first so songs in the same folder
-    // don't all share a single MediaStore albumId thumbnail.
-    val rawBitmap: Bitmap? = decodeFromEmbeddedMetadata(context, contentUri)
-        ?: decodeFromAlbumArtUri(context, albumArtUri)
-
-    if (rawBitmap == null) return@withContext null
+    // Load only the track's own embedded artwork so tracks without their own cover
+    // cleanly display the custom WavePlay branded thumbnail instead of a shared folder image.
+    val rawBitmap = decodeFromEmbeddedMetadata(context, contentUri) ?: return@withContext null
 
     val bitmap = scaleDownIfNeeded(rawBitmap, 512)
     if (bitmap != rawBitmap) {
@@ -138,15 +142,6 @@ private fun decodeFromEmbeddedMetadata(context: Context, contentUri: Uri?): Bitm
     }.getOrNull().also {
         runCatching { retriever.release() }
     }
-}
-
-private fun decodeFromAlbumArtUri(context: Context, uri: Uri?): Bitmap? {
-    if (uri == null) return null
-    return runCatching {
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream)
-        }
-    }.getOrNull()
 }
 
 private fun scaleDownIfNeeded(bitmap: Bitmap, maxDim: Int): Bitmap {

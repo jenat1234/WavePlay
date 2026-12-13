@@ -2,6 +2,7 @@ package com.waveplay.app.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.waveplay.app.data.model.AudioTrack
 import com.waveplay.app.data.repository.AudioRepository
 import com.waveplay.app.player.EqualizerManager
 import com.waveplay.app.player.EqualizerState
@@ -9,7 +10,10 @@ import com.waveplay.app.player.PlayerController
 import com.waveplay.app.player.PlayerUiState
 import com.waveplay.app.player.SleepTimerManager
 import com.waveplay.app.player.SleepTimerState
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class PlayerViewModel(
@@ -35,14 +39,26 @@ class PlayerViewModel(
     fun startSleepEndOfTrack() = sleepTimerManager.startEndOfTrack()
     fun cancelSleepTimer() = sleepTimerManager.cancel()
 
-    fun setEqualizerEnabled(enabled: Boolean) = equalizerManager.setEnabled(enabled)
-    fun selectEqualizerPreset(index: Int) = equalizerManager.selectPreset(index)
-    fun setBandLevel(band: Int, level: Short) = equalizerManager.setBandLevel(band, level)
-    fun setBassBoost(strength: Short) = equalizerManager.setBassBoost(strength)
-
     fun toggleFavorite(trackId: Long) {
         viewModelScope.launch {
             repository.toggleFavorite(trackId)
+        }
+    }
+
+    fun observeLyricsForTrack(track: AudioTrack?): Flow<String?> {
+        if (track == null) return flow { emit(null) }
+        return repository.observeSavedLyrics(track.id).map { saved ->
+            if (!saved.isNullOrBlank()) {
+                saved
+            } else {
+                repository.findLocalLyricsFile(track)
+            }
+        }
+    }
+
+    fun saveLyrics(trackId: Long, text: String) {
+        viewModelScope.launch {
+            repository.saveLyrics(trackId, text)
         }
     }
 }
