@@ -1,6 +1,10 @@
 package com.waveplay.app.ui.navigation
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -46,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -54,8 +59,12 @@ import com.waveplay.app.R
 import com.waveplay.app.data.model.AudioTrack
 import com.waveplay.app.data.model.SortOption
 import com.waveplay.app.ui.components.AddToPlaylistDialog
+import com.waveplay.app.ui.components.DeleteTrackConfirmDialog
+import com.waveplay.app.ui.components.DeleteTrackResult
+import com.waveplay.app.ui.components.EditTrackInfoDialog
 import com.waveplay.app.ui.components.MiniPlayerBar
 import com.waveplay.app.ui.components.SleepTimerSheet
+import com.waveplay.app.ui.components.requestDeleteTrackFromDevice
 import com.waveplay.app.ui.screens.ArtistsScreen
 import com.waveplay.app.ui.screens.FoldersScreen
 import com.waveplay.app.ui.screens.NowPlayingScreen
@@ -79,6 +88,7 @@ fun WavePlayAppRoot(
     playerViewModel: PlayerViewModel,
     settingsViewModel: SettingsViewModel
 ) {
+    val context = LocalContext.current
     var activeTab by remember { mutableStateOf(WavePillTab.SONGS) }
     var showSearchBar by remember { mutableStateOf(false) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
@@ -86,6 +96,33 @@ fun WavePlayAppRoot(
     var showSettings by remember { mutableStateOf(false) }
     var showSleepSheet by remember { mutableStateOf(false) }
     var trackForPlaylist by remember { mutableStateOf<AudioTrack?>(null) }
+    var trackToEdit by remember { mutableStateOf<AudioTrack?>(null) }
+    var trackToDelete by remember { mutableStateOf<AudioTrack?>(null) }
+    var pendingDeleteTrackId by remember { mutableStateOf<Long?>(null) }
+
+    val deleteLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            pendingDeleteTrackId?.let { libraryViewModel.removeTrackLocally(it) }
+            libraryViewModel.scanLibrary()
+        }
+        pendingDeleteTrackId = null
+    }
+
+    val performDeviceDelete: (AudioTrack) -> Unit = { track ->
+        when (val res = requestDeleteTrackFromDevice(context, track)) {
+            DeleteTrackResult.Deleted -> {
+                libraryViewModel.removeTrackLocally(track.id)
+                libraryViewModel.scanLibrary()
+            }
+            is DeleteTrackResult.NeedsPermission -> {
+                pendingDeleteTrackId = track.id
+                deleteLauncher.launch(IntentSenderRequest.Builder(res.intentSender).build())
+            }
+            DeleteTrackResult.Failed -> Unit
+        }
+    }
 
     val allTracks by libraryViewModel.allTracks.collectAsStateWithLifecycle()
     val folders by libraryViewModel.folders.collectAsStateWithLifecycle()
@@ -134,6 +171,24 @@ fun WavePlayAppRoot(
                 libraryViewModel.createPlaylist(name, targetTrack.id)
             },
             onDismiss = { trackForPlaylist = null }
+        )
+    }
+
+    trackToEdit?.let { targetTrack ->
+        EditTrackInfoDialog(
+            track = targetTrack,
+            onSave = { title, artist, album ->
+                libraryViewModel.editTrackInfo(targetTrack, title, artist, album)
+            },
+            onDismiss = { trackToEdit = null }
+        )
+    }
+
+    trackToDelete?.let { targetTrack ->
+        DeleteTrackConfirmDialog(
+            track = targetTrack,
+            onConfirmDelete = { performDeviceDelete(targetTrack) },
+            onDismiss = { trackToDelete = null }
         )
     }
 
@@ -324,7 +379,9 @@ fun WavePlayAppRoot(
                             }
                         },
                         onToggleFavorite = libraryViewModel::toggleFavorite,
-                        onAddToPlaylistClick = { trackForPlaylist = it }
+                        onAddToPlaylistClick = { trackForPlaylist = it },
+                        onEditTrackClick = { trackToEdit = it },
+                        onDeleteTrackClick = { trackToDelete = it }
                     )
 
                     WavePillTab.PLAYLISTS -> PlaylistsScreen(
@@ -339,7 +396,9 @@ fun WavePlayAppRoot(
                         onAddToPlaylistClick = { trackForPlaylist = it },
                         onCreatePlaylist = { name -> libraryViewModel.createPlaylist(name) },
                         onDeletePlaylist = libraryViewModel::deletePlaylist,
-                        onRemoveFromPlaylist = libraryViewModel::removeTrackFromPlaylist
+                        onRemoveFromPlaylist = libraryViewModel::removeTrackFromPlaylist,
+                        onEditTrackClick = { trackToEdit = it },
+                        onDeleteTrackClick = { trackToDelete = it }
                     )
 
                     WavePillTab.FOLDERS -> FoldersScreen(
@@ -348,7 +407,9 @@ fun WavePlayAppRoot(
                         favoriteIds = favoriteIds,
                         onTrackClick = playAndRiseNowPlaying,
                         onToggleFavorite = libraryViewModel::toggleFavorite,
-                        onAddToPlaylistClick = { trackForPlaylist = it }
+                        onAddToPlaylistClick = { trackForPlaylist = it },
+                        onEditTrackClick = { trackToEdit = it },
+                        onDeleteTrackClick = { trackToDelete = it }
                     )
 
                     WavePillTab.ARTISTS -> ArtistsScreen(
@@ -357,7 +418,9 @@ fun WavePlayAppRoot(
                         favoriteIds = favoriteIds,
                         onTrackClick = playAndRiseNowPlaying,
                         onToggleFavorite = libraryViewModel::toggleFavorite,
-                        onAddToPlaylistClick = { trackForPlaylist = it }
+                        onAddToPlaylistClick = { trackForPlaylist = it },
+                        onEditTrackClick = { trackToEdit = it },
+                        onDeleteTrackClick = { trackToDelete = it }
                     )
                 }
             }
@@ -404,7 +467,9 @@ fun WavePlayAppRoot(
                 onToggleFavorite = { currentId?.let(playerViewModel::toggleFavorite) },
                 onAddToPlaylist = { playerState.currentTrack?.let { trackForPlaylist = it } },
                 onOpenSleepTimer = { showSleepSheet = true },
-                onSaveLyrics = playerViewModel::saveLyrics
+                onSaveLyrics = playerViewModel::saveLyrics,
+                onEditTrack = { playerState.currentTrack?.let { trackToEdit = it } },
+                onDeleteTrack = { playerState.currentTrack?.let { trackToDelete = it } }
             )
         }
     }

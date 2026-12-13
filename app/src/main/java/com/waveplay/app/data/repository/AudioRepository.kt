@@ -10,7 +10,9 @@ import com.waveplay.app.data.local.entity.FavoriteEntity
 import com.waveplay.app.data.local.entity.LyricsEntity
 import com.waveplay.app.data.local.entity.PlaylistEntity
 import com.waveplay.app.data.local.entity.PlaylistTrackCrossRef
+import android.content.ContentValues
 import com.waveplay.app.data.local.entity.RecentPlayEntity
+import com.waveplay.app.data.local.entity.TrackMetadataEntity
 import com.waveplay.app.data.model.AudioTrack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -34,6 +36,7 @@ class AudioRepository(
     val playlistCrossRefs: Flow<List<PlaylistTrackCrossRef>> = dao.observeAllPlaylistTrackCrossRefs()
     val recentTrackIds: Flow<List<Long>> = dao.observeRecentTrackIds()
     val mostPlayedTrackIds: Flow<List<Long>> = dao.observeMostPlayedTrackIds()
+    val metadataOverrides: Flow<List<TrackMetadataEntity>> = dao.observeAllMetadata()
 
     suspend fun scanDeviceAudio(): List<AudioTrack> = withContext(Dispatchers.IO) {
         val result = mutableListOf<AudioTrack>()
@@ -174,6 +177,38 @@ class AudioRepository(
                 )
             )
         }
+    }
+
+
+    suspend fun updateTrackMetadata(
+        track: AudioTrack,
+        newTitle: String,
+        newArtist: String,
+        newAlbum: String
+    ) {
+        val title = newTitle.trim().ifBlank { track.title }
+        val artist = newArtist.trim().ifBlank { track.artist }
+        val album = newAlbum.trim().ifBlank { track.album }
+        dao.upsertMetadata(
+            TrackMetadataEntity(
+                trackId = track.id,
+                title = title,
+                artist = artist,
+                album = album
+            )
+        )
+        runCatching {
+            val values = ContentValues().apply {
+                put(MediaStore.Audio.Media.TITLE, title)
+                put(MediaStore.Audio.Media.ARTIST, artist)
+                put(MediaStore.Audio.Media.ALBUM, album)
+            }
+            context.contentResolver.update(track.contentUri, values, null, null)
+        }
+    }
+
+    fun removeTrackLocally(trackId: Long) {
+        _tracks.value = _tracks.value.filterNot { it.id == trackId }
     }
 
     fun observeSavedLyrics(trackId: Long): Flow<String?> = dao.observeLyrics(trackId)

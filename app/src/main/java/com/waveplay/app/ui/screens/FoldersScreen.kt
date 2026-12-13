@@ -47,7 +47,9 @@ fun FoldersScreen(
     favoriteIds: Set<Long>,
     onTrackClick: (List<AudioTrack>, Int) -> Unit,
     onToggleFavorite: (Long) -> Unit,
-    onAddToPlaylistClick: (AudioTrack) -> Unit
+    onAddToPlaylistClick: (AudioTrack) -> Unit,
+    onEditTrackClick: (AudioTrack) -> Unit,
+    onDeleteTrackClick: (AudioTrack) -> Unit
 ) {
     var selectedFolderPath by remember { mutableStateOf<String?>(null) }
     val selectedFolder = folders.firstOrNull { it.path == selectedFolderPath }
@@ -85,7 +87,9 @@ fun FoldersScreen(
                         isFavorite = favoriteIds.contains(track.id),
                         onClick = { onTrackClick(selectedFolder.tracks, index) },
                         onToggleFavorite = { onToggleFavorite(track.id) },
-                        onAddToPlaylist = { onAddToPlaylistClick(track) }
+                        onAddToPlaylist = { onAddToPlaylistClick(track) },
+                        onEditTrack = { onEditTrackClick(track) },
+                        onDeleteTrack = { onDeleteTrackClick(track) }
                     )
                 }
             }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
@@ -96,7 +97,9 @@ fun NowPlayingScreen(
     onToggleFavorite: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onOpenSleepTimer: () -> Unit,
-    onSaveLyrics: (Long, String) -> Unit
+    onSaveLyrics: (Long, String) -> Unit,
+    onEditTrack: () -> Unit,
+    onDeleteTrack: () -> Unit
 ) {
     val context = LocalContext.current
     val track = playerState.currentTrack
@@ -327,6 +330,22 @@ fun NowPlayingScreen(
                                     onClick = {
                                         moreMenuExpanded = false
                                         speedMenuExpanded = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.edit_song_info)) },
+                                    leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        onEditTrack()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.delete_from_device)) },
+                                    leadingIcon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null) },
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        onDeleteTrack()
                                     }
                                 )
                                 DropdownMenuItem(

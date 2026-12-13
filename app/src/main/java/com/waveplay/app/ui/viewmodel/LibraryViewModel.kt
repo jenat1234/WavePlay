@@ -37,8 +37,27 @@ class LibraryViewModel(
 
     val sortOption: StateFlow<SortOption> = preferences.sortOption
 
-    val allTracks: StateFlow<List<AudioTrack>> = combine(
+    private val resolvedTracks: StateFlow<List<AudioTrack>> = combine(
         repository.tracks,
+        repository.metadataOverrides
+    ) { tracks, overrides ->
+        if (overrides.isEmpty()) {
+            tracks
+        } else {
+            val map = overrides.associateBy { it.trackId }
+            tracks.map { track ->
+                val ov = map[track.id]
+                if (ov != null) {
+                    track.copy(title = ov.title, artist = ov.artist, album = ov.album)
+                } else {
+                    track
+                }
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val allTracks: StateFlow<List<AudioTrack>> = combine(
+        resolvedTracks,
         _searchQuery,
         preferences.sortOption
     ) { tracks, query, sort ->
@@ -55,7 +74,7 @@ class LibraryViewModel(
         sortTracks(filtered, sort)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val folders: StateFlow<List<AudioFolder>> = repository.tracks
+    val folders: StateFlow<List<AudioFolder>> = resolvedTracks
         .combine(preferences.sortOption) { tracks, sort ->
             tracks.groupBy { it.folderPath }
                 .map { (path, group) ->
@@ -71,7 +90,7 @@ class LibraryViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val artists: StateFlow<List<AudioArtist>> = repository.tracks
+    val artists: StateFlow<List<AudioArtist>> = resolvedTracks
         .combine(preferences.sortOption) { tracks, sort ->
             tracks.groupBy { it.artist }
                 .map { (artistName, group) ->
@@ -87,11 +106,11 @@ class LibraryViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val favoriteIds: StateFlow<Set<Long>> = repository.favoriteIds
-        .combine(repository.tracks) { ids, _ -> ids.toSet() }
+        .combine(resolvedTracks) { ids, _ -> ids.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     val favoriteTracks: StateFlow<List<AudioTrack>> = combine(
-        repository.tracks,
+        resolvedTracks,
         repository.favoriteIds
     ) { tracks, ids ->
         val map = tracks.associateBy { it.id }
@@ -99,7 +118,7 @@ class LibraryViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val recentTracks: StateFlow<List<AudioTrack>> = combine(
-        repository.tracks,
+        resolvedTracks,
         repository.recentTrackIds
     ) { tracks, ids ->
         val map = tracks.associateBy { it.id }
@@ -107,7 +126,7 @@ class LibraryViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val mostPlayedTracks: StateFlow<List<AudioTrack>> = combine(
-        repository.tracks,
+        resolvedTracks,
         repository.mostPlayedTrackIds
     ) { tracks, ids ->
         val map = tracks.associateBy { it.id }
@@ -117,7 +136,7 @@ class LibraryViewModel(
     val playlistsWithTracks: StateFlow<List<PlaylistWithTracks>> = combine(
         repository.playlists,
         repository.playlistCrossRefs,
-        repository.tracks
+        resolvedTracks
     ) { playlists, refs, tracks ->
         val trackMap = tracks.associateBy { it.id }
         val refsByPlaylist = refs.groupBy { it.playlistId }
@@ -152,6 +171,17 @@ class LibraryViewModel(
         viewModelScope.launch {
             repository.toggleFavorite(trackId)
         }
+    }
+
+    fun editTrackInfo(track: AudioTrack, title: String, artist: String, album: String) {
+        viewModelScope.launch {
+            repository.updateTrackMetadata(track, title, artist, album)
+            playerController.updateTrackCatalog(resolvedTracks.value)
+        }
+    }
+
+    fun removeTrackLocally(trackId: Long) {
+        repository.removeTrackLocally(trackId)
     }
 
     fun createPlaylist(name: String, initialTrackId: Long? = null) {

@@ -71,7 +71,9 @@ fun PlaylistsScreen(
     onAddToPlaylistClick: (AudioTrack) -> Unit,
     onCreatePlaylist: (String) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
-    onRemoveFromPlaylist: (Long, Long) -> Unit
+    onRemoveFromPlaylist: (Long, Long) -> Unit,
+    onEditTrackClick: (AudioTrack) -> Unit,
+    onDeleteTrackClick: (AudioTrack) -> Unit
 ) {
     var selectedSmart by remember { mutableStateOf<SmartCollection?>(null) }
     var selectedPlaylistId by remember { mutableStateOf<Long?>(null) }
@@ -128,7 +130,9 @@ fun PlaylistsScreen(
                     favoriteIds = favoriteIds,
                     onTrackClick = onTrackClick,
                     onToggleFavorite = onToggleFavorite,
-                    onAddToPlaylistClick = onAddToPlaylistClick
+                    onAddToPlaylistClick = onAddToPlaylistClick,
+                    onEditTrackClick = onEditTrackClick,
+                    onDeleteTrackClick = onDeleteTrackClick
                 )
 
                 selectedSmart == SmartCollection.RECENT -> TrackListSection(
@@ -137,7 +141,9 @@ fun PlaylistsScreen(
                     favoriteIds = favoriteIds,
                     onTrackClick = onTrackClick,
                     onToggleFavorite = onToggleFavorite,
-                    onAddToPlaylistClick = onAddToPlaylistClick
+                    onAddToPlaylistClick = onAddToPlaylistClick,
+                    onEditTrackClick = onEditTrackClick,
+                    onDeleteTrackClick = onDeleteTrackClick
                 )
 
                 selectedSmart == SmartCollection.MOST_PLAYED -> TrackListSection(
@@ -146,7 +152,9 @@ fun PlaylistsScreen(
                     favoriteIds = favoriteIds,
                     onTrackClick = onTrackClick,
                     onToggleFavorite = onToggleFavorite,
-                    onAddToPlaylistClick = onAddToPlaylistClick
+                    onAddToPlaylistClick = onAddToPlaylistClick,
+                    onEditTrackClick = onEditTrackClick,
+                    onDeleteTrackClick = onDeleteTrackClick
                 )
 
                 activePlaylist != null -> {
@@ -163,6 +171,8 @@ fun PlaylistsScreen(
                                 onClick = { onTrackClick(activePlaylist.tracks, index) },
                                 onToggleFavorite = { onToggleFavorite(track.id) },
                                 onAddToPlaylist = { onAddToPlaylistClick(track) },
+                                onEditTrack = { onEditTrackClick(track) },
+                                onDeleteTrack = { onDeleteTrackClick(track) },
                                 extraMenuActionLabel = removeLabel,
                                 onExtraMenuAction = {
                                     onRemoveFromPlaylist(activePlaylist.playlist.playlistId, track.id)
@@ -390,7 +400,9 @@ private fun TrackListSection(
     favoriteIds: Set<Long>,
     onTrackClick: (List<AudioTrack>, Int) -> Unit,
     onToggleFavorite: (Long) -> Unit,
-    onAddToPlaylistClick: (AudioTrack) -> Unit
+    onAddToPlaylistClick: (AudioTrack) -> Unit,
+    onEditTrackClick: (AudioTrack) -> Unit,
+    onDeleteTrackClick: (AudioTrack) -> Unit
 ) {
     LazyColumn(
         contentPadding = PaddingValues(bottom = 24.dp),
@@ -403,7 +415,9 @@ private fun TrackListSection(
                 isFavorite = favoriteIds.contains(track.id),
                 onClick = { onTrackClick(tracks, index) },
                 onToggleFavorite = { onToggleFavorite(track.id) },
-                onAddToPlaylist = { onAddToPlaylistClick(track) }
+                onAddToPlaylist = { onAddToPlaylistClick(track) },
+                onEditTrack = { onEditTrackClick(track) },
+                onDeleteTrack = { onDeleteTrackClick(track) }
             )
         }
     }

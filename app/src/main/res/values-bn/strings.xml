@@ -88,7 +88,7 @@
     <string name="lang_english">English</string>
     <string name="lang_bangla">বাংলা (Bangla)</string>
     <string name="about_section">WavePlay সম্পর্কে</string>
-    <string name="app_version">ভার্সন ১.২.১</string>
+    <string name="app_version">ভার্সন ১.৩.০</string>
     <string name="about_desc">স্লিপ মোড, ফোল্ডার ও শিল্পী ব্রাউজার, স্মার্ট প্লেলিস্ট এবং ব্যাকগ্রাউন্ড কন্ট্রোলসহ বিজ্ঞাপনমুক্ত অফলাইন অডিও প্লেয়ার।</string>
     <string name="developed_by">ডেভেলপার: Md. Jenadin Jenat Alif</string>
     <string name="developer_bio">অ্যান্ড্রয়েডে ঝামেলামুক্ত ও স্মুথ অফলাইন মিউজিক শোনার জন্য তৈরি।</string>
@@ -100,4 +100,16 @@
     <string name="save_lyrics">সেভ করুন</string>
     <string name="lyrics_hint">এখানে গানের লিরিক্স পেস্ট বা টাইপ করুন…</string>
     <string name="search_lyrics_online">অনলাইনে খুঁজুন</string>
+    <!-- Custom Sleep Timer & Track Actions -->
+    <string name="sleep_custom_title">কাস্টম সময়</string>
+    <string name="sleep_hour_unit">ঘণ্টা</string>
+    <string name="sleep_min_unit">মিনিট</string>
+    <string name="sleep_set_timer">টাইমার সেট করুন</string>
+    <string name="edit_song_info">গানের তথ্য এডিট করুন</string>
+    <string name="song_title_label">গানের নাম</string>
+    <string name="song_artist_label">শিল্পী</string>
+    <string name="song_album_label">অ্যালবাম</string>
+    <string name="delete_from_device">ফোন থেকে ডিলিট করুন</string>
+    <string name="delete_song_title">গান ডিলিট করবেন?</string>
+    <string name="delete_song_confirm">"%1$s" গানটি ফোন থেকে স্থায়ীভাবে ডিলিট করতে চান?</string>
 </resources>

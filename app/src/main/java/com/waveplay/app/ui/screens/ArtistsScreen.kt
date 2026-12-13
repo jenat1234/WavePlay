@@ -47,7 +47,9 @@ fun ArtistsScreen(
     favoriteIds: Set<Long>,
     onTrackClick: (List<AudioTrack>, Int) -> Unit,
     onToggleFavorite: (Long) -> Unit,
-    onAddToPlaylistClick: (AudioTrack) -> Unit
+    onAddToPlaylistClick: (AudioTrack) -> Unit,
+    onEditTrackClick: (AudioTrack) -> Unit,
+    onDeleteTrackClick: (AudioTrack) -> Unit
 ) {
     var selectedArtistName by remember { mutableStateOf<String?>(null) }
     val selectedArtist = artists.firstOrNull { it.name == selectedArtistName }
@@ -85,7 +87,9 @@ fun ArtistsScreen(
                         isFavorite = favoriteIds.contains(track.id),
                         onClick = { onTrackClick(selectedArtist.tracks, index) },
                         onToggleFavorite = { onToggleFavorite(track.id) },
-                        onAddToPlaylist = { onAddToPlaylistClick(track) }
+                        onAddToPlaylist = { onAddToPlaylistClick(track) },
+                        onEditTrack = { onEditTrackClick(track) },
+                        onDeleteTrack = { onDeleteTrackClick(track) }
                     )
                 }
             }

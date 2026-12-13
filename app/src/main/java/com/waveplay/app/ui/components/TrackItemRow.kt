@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MoreVert
@@ -43,6 +45,8 @@ fun TrackItemRow(
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     onAddToPlaylist: () -> Unit,
+    onEditTrack: (() -> Unit)? = null,
+    onDeleteTrack: (() -> Unit)? = null,
     extraMenuActionLabel: String? = null,
     onExtraMenuAction: (() -> Unit)? = null
 ) {
@@ -123,12 +127,36 @@ fun TrackItemRow(
                         onAddToPlaylist()
                     }
                 )
+                if (onEditTrack != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.edit_song_info)) },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.Edit, contentDescription = null)
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onEditTrack()
+                        }
+                    )
+                }
                 if (extraMenuActionLabel != null && onExtraMenuAction != null) {
                     DropdownMenuItem(
                         text = { Text(extraMenuActionLabel) },
                         onClick = {
                             menuExpanded = false
                             onExtraMenuAction()
+                        }
+                    )
+                }
+                if (onDeleteTrack != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.delete_from_device)) },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.DeleteOutline, contentDescription = null)
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onDeleteTrack()
                         }
                     )
                 }

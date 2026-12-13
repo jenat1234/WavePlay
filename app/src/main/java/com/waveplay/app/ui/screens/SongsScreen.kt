@@ -49,7 +49,9 @@ fun SongsScreen(
     onTrackClick: (List<AudioTrack>, Int) -> Unit,
     onShufflePlay: (List<AudioTrack>) -> Unit,
     onToggleFavorite: (Long) -> Unit,
-    onAddToPlaylistClick: (AudioTrack) -> Unit
+    onAddToPlaylistClick: (AudioTrack) -> Unit,
+    onEditTrackClick: (AudioTrack) -> Unit,
+    onDeleteTrackClick: (AudioTrack) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         AnimatedVisibility(visible = showSearchBar) {
@@ -128,7 +130,9 @@ fun SongsScreen(
                         isFavorite = favoriteIds.contains(track.id),
                         onClick = { onTrackClick(tracks, index) },
                         onToggleFavorite = { onToggleFavorite(track.id) },
-                        onAddToPlaylist = { onAddToPlaylistClick(track) }
+                        onAddToPlaylist = { onAddToPlaylistClick(track) },
+                        onEditTrack = { onEditTrackClick(track) },
+                        onDeleteTrack = { onDeleteTrackClick(track) }
                     )
                 }
             }

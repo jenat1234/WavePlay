@@ -9,6 +9,7 @@ import com.waveplay.app.data.local.entity.LyricsEntity
 import com.waveplay.app.data.local.entity.PlaylistEntity
 import com.waveplay.app.data.local.entity.PlaylistTrackCrossRef
 import com.waveplay.app.data.local.entity.RecentPlayEntity
+import com.waveplay.app.data.local.entity.TrackMetadataEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -61,4 +62,10 @@ interface AudioLibraryDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertLyrics(lyrics: LyricsEntity)
+
+    @Query("SELECT * FROM track_metadata")
+    fun observeAllMetadata(): Flow<List<TrackMetadataEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMetadata(metadata: TrackMetadataEntity)
 }
