@@ -1,5 +1,6 @@
 package com.waveplay.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +78,11 @@ fun PlaylistsScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
 
     val activePlaylist = playlists.firstOrNull { it.playlist.playlistId == selectedPlaylistId }
+
+    BackHandler(enabled = selectedSmart != null || activePlaylist != null) {
+        selectedSmart = null
+        selectedPlaylistId = null
+    }
 
     if (showCreateDialog) {
         CreatePlaylistDialog(

@@ -1,5 +1,6 @@
 package com.waveplay.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,10 @@ fun ArtistsScreen(
 ) {
     var selectedArtistName by remember { mutableStateOf<String?>(null) }
     val selectedArtist = artists.firstOrNull { it.name == selectedArtistName }
+
+    BackHandler(enabled = selectedArtist != null) {
+        selectedArtistName = null
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         if (selectedArtist != null) {

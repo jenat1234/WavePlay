@@ -1,5 +1,6 @@
 package com.waveplay.app.ui.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -129,6 +130,7 @@ fun WavePlayAppRoot(
     }
 
     if (showNowPlaying && playerState.currentTrack != null) {
+        BackHandler { showNowPlaying = false }
         val currentId = playerState.currentTrack?.id
         NowPlayingScreen(
             playerState = playerState,
@@ -151,6 +153,7 @@ fun WavePlayAppRoot(
     }
 
     if (showSettings) {
+        BackHandler { showSettings = false }
         SettingsScreen(
             themeMode = themeMode,
             languageTag = languageTag,
@@ -162,6 +165,15 @@ fun WavePlayAppRoot(
             onLanguageChange = settingsViewModel::setLanguage
         )
         return
+    }
+
+    BackHandler(enabled = showSearchBar || activeTab != WavePillTab.SONGS) {
+        if (showSearchBar) {
+            showSearchBar = false
+            libraryViewModel.updateSearchQuery("")
+        } else {
+            activeTab = WavePillTab.SONGS
+        }
     }
 
     Scaffold(

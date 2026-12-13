@@ -1,5 +1,6 @@
 package com.waveplay.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,10 @@ fun FoldersScreen(
 ) {
     var selectedFolderPath by remember { mutableStateOf<String?>(null) }
     val selectedFolder = folders.firstOrNull { it.path == selectedFolderPath }
+
+    BackHandler(enabled = selectedFolder != null) {
+        selectedFolderPath = null
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         if (selectedFolder != null) {

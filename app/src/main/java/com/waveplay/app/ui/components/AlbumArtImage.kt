@@ -42,7 +42,7 @@ private data class CachedArtwork(
 )
 
 private object ArtworkCache {
-    private val cache = LruCache<Long, CachedArtwork>(80)
+    private val cache = LruCache<Long, CachedArtwork>(120)
 
     fun get(trackId: Long): CachedArtwork? = cache.get(trackId)
 
@@ -108,25 +108,24 @@ private suspend fun loadArtwork(
     albumArtUri: Uri?,
     contentUri: Uri?
 ): CachedArtwork? = withContext(Dispatchers.IO) {
-    val bitmap: Bitmap? = decodeFromAlbumArtUri(context, albumArtUri)
-        ?: decodeFromEmbeddedMetadata(context, contentUri)
+    if (trackId <= 0L) return@withContext null
 
-    if (bitmap == null) return@withContext null
+    // Always prefer the track's own embedded cover art first so songs in the same folder
+    // don't all share a single MediaStore albumId thumbnail.
+    val rawBitmap: Bitmap? = decodeFromEmbeddedMetadata(context, contentUri)
+        ?: decodeFromAlbumArtUri(context, albumArtUri)
+
+    if (rawBitmap == null) return@withContext null
+
+    val bitmap = scaleDownIfNeeded(rawBitmap, 512)
+    if (bitmap != rawBitmap) {
+        rawBitmap.recycle()
+    }
 
     val accent = extractVibrantAccent(bitmap)
     val cached = CachedArtwork(image = bitmap.asImageBitmap(), accentColor = accent)
     ArtworkCache.put(trackId, cached)
     cached
-}
-
-private fun decodeFromAlbumArtUri(context: Context, uri: Uri?): Bitmap? {
-    if (uri == null) return null
-    return runCatching {
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            val opts = BitmapFactory.Options().apply { inSampleSize = 1 }
-            BitmapFactory.decodeStream(stream, null, opts)
-        }
-    }.getOrNull()
 }
 
 private fun decodeFromEmbeddedMetadata(context: Context, contentUri: Uri?): Bitmap? {
@@ -139,6 +138,25 @@ private fun decodeFromEmbeddedMetadata(context: Context, contentUri: Uri?): Bitm
     }.getOrNull().also {
         runCatching { retriever.release() }
     }
+}
+
+private fun decodeFromAlbumArtUri(context: Context, uri: Uri?): Bitmap? {
+    if (uri == null) return null
+    return runCatching {
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream)
+        }
+    }.getOrNull()
+}
+
+private fun scaleDownIfNeeded(bitmap: Bitmap, maxDim: Int): Bitmap {
+    val w = bitmap.width
+    val h = bitmap.height
+    if (w <= maxDim && h <= maxDim) return bitmap
+    val ratio = minOf(maxDim.toFloat() / w, maxDim.toFloat() / h)
+    val targetW = (w * ratio).toInt().coerceAtLeast(1)
+    val targetH = (h * ratio).toInt().coerceAtLeast(1)
+    return Bitmap.createScaledBitmap(bitmap, targetW, targetH, true)
 }
 
 private fun extractVibrantAccent(bitmap: Bitmap): Color {
