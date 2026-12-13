@@ -51,7 +51,7 @@ class PlayerViewModel(
             if (!saved.isNullOrBlank()) {
                 saved
             } else {
-                repository.findLocalLyricsFile(track)
+                repository.findTrackLyrics(track)
             }
         }
     }

@@ -53,6 +53,8 @@
     <string name="sleep_end_of_track">এই গান শেষে বন্ধ হবে</string>
     <string name="sleep_timer_off">বন্ধ করুন</string>
     <string name="sleep_minutes">%1$d মিনিট</string>
+    <string name="sleep_custom_hint">কাস্টম মিনিট লিখুন (১–১৪৪০)</string>
+    <string name="sleep_set_custom">সেট করুন</string>
     <string name="sleep_fade_note">সময় শেষ হলে সাউন্ড ধীরে ধীরে কমে স্বয়ংক্রিয়ভাবে অডিও বন্ধ হয়ে যাবে।</string>
 
     <!-- Playlists & Favorites -->
@@ -86,7 +88,7 @@
     <string name="lang_english">English</string>
     <string name="lang_bangla">বাংলা (Bangla)</string>
     <string name="about_section">WavePlay সম্পর্কে</string>
-    <string name="app_version">ভার্সন ১.২.০</string>
+    <string name="app_version">ভার্সন ১.২.১</string>
     <string name="about_desc">স্লিপ মোড, ফোল্ডার ও শিল্পী ব্রাউজার, স্মার্ট প্লেলিস্ট এবং ব্যাকগ্রাউন্ড কন্ট্রোলসহ বিজ্ঞাপনমুক্ত অফলাইন অডিও প্লেয়ার।</string>
     <string name="developed_by">ডেভেলপার: Md. Jenadin Jenat Alif</string>
     <string name="developer_bio">অ্যান্ড্রয়েডে ঝামেলামুক্ত ও স্মুথ অফলাইন মিউজিক শোনার জন্য তৈরি।</string>

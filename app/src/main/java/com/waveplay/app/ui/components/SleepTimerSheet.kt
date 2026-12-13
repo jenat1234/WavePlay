@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.TimerOff
@@ -20,13 +21,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.waveplay.app.R
 import com.waveplay.app.player.SleepTimerMode
@@ -43,6 +50,7 @@ fun SleepTimerSheet(
     onDismiss: () -> Unit
 ) {
     val presets = listOf(5, 10, 15, 30, 45, 60)
+    var customMinutesText by remember { mutableStateOf("") }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -55,7 +63,7 @@ fun SleepTimerSheet(
                 Icon(
                     imageVector = Icons.Rounded.Bedtime,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary
+                    tint = MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
@@ -74,7 +82,7 @@ fun SleepTimerSheet(
             if (sleepTimerState.isActive) {
                 Spacer(modifier = Modifier.height(14.dp))
                 Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    color = MaterialTheme.colorScheme.primaryContainer,
                     shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -97,7 +105,7 @@ fun SleepTimerSheet(
                             text = activeLabel,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         OutlinedButton(
                             onClick = {
@@ -129,6 +137,39 @@ fun SleepTimerSheet(
                     ) {
                         Text(stringResource(R.string.sleep_minutes, minutes))
                     }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = customMinutesText,
+                    onValueChange = { input ->
+                        if (input.length <= 4 && input.all { it.isDigit() }) {
+                            customMinutesText = input
+                        }
+                    },
+                    label = { Text(stringResource(R.string.sleep_custom_hint)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f)
+                )
+                val parsed = customMinutesText.toIntOrNull()
+                Button(
+                    enabled = parsed != null && parsed in 1..1440,
+                    onClick = {
+                        if (parsed != null && parsed in 1..1440) {
+                            onSelectMinutes(parsed)
+                            onDismiss()
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.sleep_set_custom))
                 }
             }
 

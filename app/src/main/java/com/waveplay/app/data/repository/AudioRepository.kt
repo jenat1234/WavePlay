@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.charset.Charset
+import java.nio.charset.StandardCharsets
 
 class AudioRepository(
     private val context: Context,
@@ -180,10 +182,184 @@ class AudioRepository(
         dao.upsertLyrics(LyricsEntity(trackId = trackId, lyricsText = text.trim()))
     }
 
-    suspend fun findLocalLyricsFile(track: AudioTrack): String? = withContext(Dispatchers.IO) {
-        if (track.filePath.isBlank()) return@withContext null
+    suspend fun findTrackLyrics(track: AudioTrack): String? = withContext(Dispatchers.IO) {
+        extractEmbeddedLyrics(track)?.takeIf { it.isNotBlank() }
+            ?: findLocalLyricsFile(track)?.takeIf { it.isNotBlank() }
+    }
+
+    private fun extractEmbeddedLyrics(track: AudioTrack): String? {
+        return runCatching {
+            context.contentResolver.openInputStream(track.contentUri)?.use { input ->
+                val maxRead = 1024 * 1024 // Read up to 1 MB of metadata header
+                val buffer = ByteArray(maxRead)
+                var totalRead = 0
+                while (totalRead < maxRead) {
+                    val read = input.read(buffer, totalRead, maxRead - totalRead)
+                    if (read <= 0) break
+                    totalRead += read
+                }
+                if (totalRead < 16) return null
+                val data = buffer.copyOf(totalRead)
+
+                // 1. Check ID3v2 (MP3)
+                if (data[0] == 'I'.code.toByte() && data[1] == 'D'.code.toByte() && data[2] == '3'.code.toByte()) {
+                    parseId3v2Uslt(data)?.let { return it }
+                }
+
+                // 2. Check MP4/M4A (©lyr atom)
+                parseMp4Lyrics(data)?.let { return it }
+
+                // 3. Check FLAC/OGG Vorbis comments (LYRICS= or UNSYNCEDLYRICS=)
+                parseVorbisLyrics(data)?.let { return it }
+
+                null
+            }
+        }.getOrNull()
+    }
+
+    private fun parseId3v2Uslt(data: ByteArray): String? {
+        if (data.size < 10) return null
+        val majorVersion = data[3].toInt() and 0xFF
+        if (majorVersion < 3 || majorVersion > 4) return null
+
+        val flags = data[5].toInt() and 0xFF
+        val tagSize = syncsafeToInt(data, 6)
+        val tagEnd = minOf(10 + tagSize, data.size)
+        var pos = 10
+
+        // Skip extended header if present
+        if ((flags and 0x40) != 0 && pos + 4 <= tagEnd) {
+            val extSize = if (majorVersion == 4) syncsafeToInt(data, pos) else bigEndianToInt(data, pos)
+            pos += extSize
+        }
+
+        while (pos + 10 <= tagEnd) {
+            val frameId = String(data, pos, 4, StandardCharsets.US_ASCII)
+            if (frameId[0] == '\u0000') break
+            val frameSize = if (majorVersion == 4) {
+                syncsafeToInt(data, pos + 4)
+            } else {
+                bigEndianToInt(data, pos + 4)
+            }
+            pos += 10
+            if (frameSize <= 0 || pos + frameSize > tagEnd) break
+
+            if (frameId == "USLT") {
+                val decoded = decodeUsltFrame(data, pos, frameSize)
+                if (!decoded.isNullOrBlank()) return cleanLrcTimestamps(decoded)
+            }
+            pos += frameSize
+        }
+        return null
+    }
+
+    private fun decodeUsltFrame(data: ByteArray, start: Int, length: Int): String? {
+        if (length < 5) return null
+        val encoding = data[start].toInt() and 0xFF
+        // Bytes start+1 .. start+3 are 3-char language code
+        var cursor = start + 4
+        val end = start + length
+        val charset: Charset = when (encoding) {
+            0 -> Charset.forName("ISO-8859-1")
+            1 -> StandardCharsets.UTF_16
+            2 -> StandardCharsets.UTF_16BE
+            3 -> StandardCharsets.UTF_8
+            else -> StandardCharsets.UTF_8
+        }
+
+        // Skip null-terminated content descriptor
+        val isTwoByte = encoding == 1 || encoding == 2
+        if (isTwoByte) {
+            while (cursor + 1 < end) {
+                if (data[cursor].toInt() == 0 && data[cursor + 1].toInt() == 0) {
+                    cursor += 2
+                    break
+                }
+                cursor += 2
+            }
+        } else {
+            while (cursor < end) {
+                if (data[cursor].toInt() == 0) {
+                    cursor += 1
+                    break
+                }
+                cursor += 1
+            }
+        }
+
+        if (cursor >= end) return null
+        return String(data, cursor, end - cursor, charset).trim('\u0000', ' ', '\n', '\r')
+    }
+
+    private fun parseMp4Lyrics(data: ByteArray): String? {
+        // Look for ©lyr (0xA9 'l' 'y' 'r') followed by 'data' atom
+        for (i in 0 until data.size - 24) {
+            if (data[i] == 0xA9.toByte() &&
+                data[i + 1] == 'l'.code.toByte() &&
+                data[i + 2] == 'y'.code.toByte() &&
+                data[i + 3] == 'r'.code.toByte()
+            ) {
+                val dataAtomPos = i + 4
+                val atomLen = bigEndianToInt(data, dataAtomPos)
+                if (atomLen > 16 && dataAtomPos + atomLen <= data.size &&
+                    data[dataAtomPos + 4] == 'd'.code.toByte() &&
+                    data[dataAtomPos + 5] == 'a'.code.toByte() &&
+                    data[dataAtomPos + 6] == 't'.code.toByte() &&
+                    data[dataAtomPos + 7] == 'a'.code.toByte()
+                ) {
+                    val textStart = dataAtomPos + 16
+                    val textLen = atomLen - 16
+                    val text = String(data, textStart, textLen, StandardCharsets.UTF_8).trim()
+                    if (text.isNotBlank()) return cleanLrcTimestamps(text)
+                }
+            }
+        }
+        return null
+    }
+
+    private fun parseVorbisLyrics(data: ByteArray): String? {
+        val text = String(data, StandardCharsets.UTF_8)
+        val keys = listOf("LYRICS=", "UNSYNCEDLYRICS=")
+        for (key in keys) {
+            val idx = text.indexOf(key, ignoreCase = true)
+            if (idx >= 4) {
+                // Vorbis comment length is 4-byte little-endian right before key
+                val byteIdx = text.substring(0, idx).toByteArray(StandardCharsets.UTF_8).size
+                if (byteIdx >= 4 && byteIdx <= data.size) {
+                    val len = (data[byteIdx - 4].toInt() and 0xFF) or
+                        ((data[byteIdx - 3].toInt() and 0xFF) shl 8) or
+                        ((data[byteIdx - 2].toInt() and 0xFF) shl 16) or
+                        ((data[byteIdx - 1].toInt() and 0xFF) shl 24)
+                    val start = byteIdx + key.length
+                    val valueLen = len - key.length
+                    if (valueLen > 0 && start + valueLen <= data.size) {
+                        val raw = String(data, start, valueLen, StandardCharsets.UTF_8).trim()
+                        if (raw.isNotBlank()) return cleanLrcTimestamps(raw)
+                    }
+                }
+            }
+        }
+        return null
+    }
+
+    private fun syncsafeToInt(data: ByteArray, offset: Int): Int {
+        return ((data[offset].toInt() and 0x7F) shl 21) or
+            ((data[offset + 1].toInt() and 0x7F) shl 14) or
+            ((data[offset + 2].toInt() and 0x7F) shl 7) or
+            (data[offset + 3].toInt() and 0x7F)
+    }
+
+    private fun bigEndianToInt(data: ByteArray, offset: Int): Int {
+        return ((data[offset].toInt() and 0xFF) shl 24) or
+            ((data[offset + 1].toInt() and 0xFF) shl 16) or
+            ((data[offset + 2].toInt() and 0xFF) shl 8) or
+            (data[offset + 3].toInt() and 0xFF)
+    }
+
+    private fun findLocalLyricsFile(track: AudioTrack): String? {
+        if (track.filePath.isBlank()) return null
         val audioFile = File(track.filePath)
-        val parent = audioFile.parentFile ?: return@withContext null
+        val parent = audioFile.parentFile ?: return null
         val baseName = audioFile.nameWithoutExtension
         val candidates = listOf(
             File(parent, "$baseName.lrc"),
@@ -193,11 +369,11 @@ class AudioRepository(
             if (file.exists() && file.canRead()) {
                 val raw = runCatching { file.readText() }.getOrNull()
                 if (!raw.isNullOrBlank()) {
-                    return@withContext cleanLrcTimestamps(raw)
+                    return cleanLrcTimestamps(raw)
                 }
             }
         }
-        null
+        return null
     }
 
     private fun cleanLrcTimestamps(raw: String): String {

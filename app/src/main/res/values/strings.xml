@@ -53,6 +53,8 @@
     <string name="sleep_end_of_track">End of current track</string>
     <string name="sleep_timer_off">Turn Off</string>
     <string name="sleep_minutes">%1$d min</string>
+    <string name="sleep_custom_hint">Custom minutes (1–1440)</string>
+    <string name="sleep_set_custom">Set</string>
     <string name="sleep_fade_note">Audio fades out smoothly and pauses automatically when timer ends.</string>
 
     <!-- Playlists & Favorites -->
@@ -86,7 +88,7 @@
     <string name="lang_english">English</string>
     <string name="lang_bangla">বাংলা (Bangla)</string>
     <string name="about_section">About WavePlay</string>
-    <string name="app_version">Version 1.2.0</string>
+    <string name="app_version">Version 1.2.1</string>
     <string name="about_desc">Ad-free offline Android audio player with Sleep Mode, Lyrics, Folder &amp; Artist Browser, Smart Playlists, and Background Media Controls.</string>
     <string name="developed_by">Developed by Md. Jenadin Jenat Alif</string>
     <string name="developer_bio">Built for smooth, distraction-free offline music and audio playback on Android.</string>
