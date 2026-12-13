@@ -1,0 +1,54 @@
+package com.waveplay.app.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import com.waveplay.app.data.local.entity.FavoriteEntity
+import com.waveplay.app.data.local.entity.PlaylistEntity
+import com.waveplay.app.data.local.entity.PlaylistTrackCrossRef
+import com.waveplay.app.data.local.entity.RecentPlayEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface AudioLibraryDao {
+
+    @Query("SELECT trackId FROM favorites ORDER BY addedAtMs DESC")
+    fun observeFavoriteIds(): Flow<List<Long>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM favorites WHERE trackId = :trackId)")
+    suspend fun isFavorite(trackId: Long): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun addFavorite(entity: FavoriteEntity)
+
+    @Query("DELETE FROM favorites WHERE trackId = :trackId")
+    suspend fun removeFavorite(trackId: Long)
+
+    @Query("SELECT * FROM playlists ORDER BY createdAtMs DESC")
+    fun observePlaylists(): Flow<List<PlaylistEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun createPlaylist(playlist: PlaylistEntity): Long
+
+    @Query("DELETE FROM playlists WHERE playlistId = :playlistId")
+    suspend fun deletePlaylist(playlistId: Long)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addTrackToPlaylist(crossRef: PlaylistTrackCrossRef)
+
+    @Query("DELETE FROM playlist_tracks WHERE playlistId = :playlistId AND trackId = :trackId")
+    suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: Long)
+
+    @Query("SELECT trackId FROM playlist_tracks WHERE playlistId = :playlistId ORDER BY addedAtMs ASC")
+    fun observePlaylistTrackIds(playlistId: Long): Flow<List<Long>>
+
+    @Query("SELECT * FROM playlist_tracks")
+    fun observeAllPlaylistTrackCrossRefs(): Flow<List<PlaylistTrackCrossRef>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRecentPlay(recent: RecentPlayEntity)
+
+    @Query("SELECT trackId FROM recent_plays ORDER BY playedAtMs DESC LIMIT 40")
+    fun observeRecentTrackIds(): Flow<List<Long>>
+}
